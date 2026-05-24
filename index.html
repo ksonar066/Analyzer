@@ -1,0 +1,2539 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="https://cdn.octathorpeweb.com/v1/webstore/hitwicket-logo.png">
+<title>QA Blueprint · Hitwicket</title>
+<!-- FIX 1: Inline SVG favicon — eliminates the 404 entirely, no external file needed -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ff2d55'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' font-size='20'>🏏</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<!-- NO Google GSI script — using pure OAuth2 popup flow instead.
+     This means zero dependency on Google's One Tap / FedCM APIs which keep changing.
+     Pure id_token flow via popup works on all domains including Vercel, forever. -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+ <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6665186097190197"
+ crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+/* ══ THEME VARIABLES ══ */
+:root[data-theme="dark"] {
+  --bg:   #06060e;
+  --s1:   #0b0b16;
+  --s2:   #10101e;
+  --s3:   #161628;
+  --s4:   #1c1c32;
+  --bd:   #1e1e38;
+  --bd2:  #272748;
+  --bd3:  #323260;
+  --dim:  #3a3a5c;
+  --mute: #545478;
+  --fog:  #7070a0;
+  --mist: #9898c0;
+  --ghost:#c0c0e0;
+  --text: #e8e8f8;
+  --nav-bg: rgba(6,6,14,.94);
+  --card-bg: rgba(11,11,22,.85);
+  --footer-bg: rgba(6,6,14,.98);
+  --input-bg: rgba(0,0,0,.3);
+  --grid-line: rgba(61,142,255,.018);
+  --shadow: rgba(0,0,0,.5);
+}
+:root[data-theme="light"] {
+  --bg:   #f0f2f8;
+  --s1:   #ffffff;
+  --s2:   #f5f6fc;
+  --s3:   #eaedf7;
+  --s4:   #e0e4f0;
+  --bd:   #d0d5e8;
+  --bd2:  #b8c0da;
+  --bd3:  #9aa4cc;
+  --dim:  #8890b0;
+  --mute: #6670a0;
+  --fog:  #4a5280;
+  --mist: #363c60;
+  --ghost:#1e2240;
+  --text: #0e1030;
+  --nav-bg: rgba(255,255,255,.94);
+  --card-bg: rgba(255,255,255,.92);
+  --footer-bg: rgba(230,234,248,.98);
+  --input-bg: rgba(255,255,255,.8);
+  --grid-line: rgba(61,142,255,.06);
+  --shadow: rgba(0,0,20,.15);
+}
+
+:root {
+  --red:    #ff2d55;
+  --red2:   #ff607a;
+  --jade:   #00d4a0;
+  --jade2:  #00ffbf;
+  --blue:   #3d8eff;
+  --blue2:  #7ab4ff;
+  --gold:   #ffcc00;
+  --gold2:  #ffe066;
+  --purple: #b87fff;
+  --orange: #ff9f43;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --disp: 'Bebas Neue', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background .3s, color .3s;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 36px 36px;
+  transition: background-image .3s;
+}
+
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 700px 450px at 10% 0%, rgba(61,142,255,.06) 0%, transparent 60%),
+    radial-gradient(ellipse 500px 350px at 90% 100%, rgba(184,127,255,.05) 0%, transparent 60%);
+}
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bd2); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+
+/* ══ LOGIN SCREEN ══ */
+#loginScreen {
+  position: fixed; inset: 0; z-index: 9999;
+  background: #000;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#loginVideoBg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; z-index: 0; opacity: 0.45;
+  filter: saturate(1.2) brightness(0.7);
+  transition: opacity 1s ease;
+}
+
+#loginScreen::before {
+  content: '';
+  position: absolute; inset: 0; z-index: 1;
+  background: 
+    linear-gradient(135deg, rgba(6,6,14,.75) 0%, rgba(11,11,30,.6) 100%),
+    radial-gradient(ellipse 65% 55% at 50% 38%, rgba(61,142,255,.1), transparent 70%);
+}
+
+.login-card {
+  position: relative; z-index: 2;
+  background: rgba(11,11,22,.88);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 16px;
+  padding: 40px 40px 36px;
+  width: 100%; max-width: 420px;
+  text-align: center;
+  box-shadow: 0 0 80px rgba(61,142,255,.1), 0 0 0 1px rgba(255,255,255,.04) inset, 0 30px 80px rgba(0,0,0,.6);
+  backdrop-filter: blur(24px);
+  animation: loginCardIn .6s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes loginCardIn {
+  from { opacity: 0; transform: translateY(28px) scale(.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+.login-logo-wrap {
+  margin: 0 auto 20px;
+  display: flex; align-items: center; justify-content: center;
+}
+.login-logo-wrap img {
+  height: 52px; width: auto;
+  filter: drop-shadow(0 4px 16px rgba(255,45,85,.3));
+  animation: logoPulse 3s ease-in-out infinite;
+}
+@keyframes logoPulse {
+  0%,100% { filter: drop-shadow(0 4px 16px rgba(255,45,85,.3)); }
+  50%      { filter: drop-shadow(0 4px 28px rgba(255,45,85,.55)); }
+}
+
+.login-divider {
+  width: 48px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+  margin: 0 auto 16px;
+}
+
+.login-title { font-family: var(--disp); font-size: 30px; letter-spacing: 5px; color: #e8e8f8; margin-bottom: 3px; }
+.login-sub { font-family: var(--mono); font-size: 10px; letter-spacing: 3px; color: rgba(152,152,192,.7); text-transform: uppercase; margin-bottom: 32px; }
+.google-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 13px 16px; background: #fff; border: none; border-radius: 8px;
+  font-family: var(--sans); font-size: 14px; font-weight: 500; color: #333;
+  cursor: pointer; transition: all .2s;
+}
+.google-btn:hover { opacity: .92; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.google-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.google-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+.login-note { margin-top: 14px; font-family: var(--mono); font-size: 10px; color: rgba(84,84,120,.8); line-height: 1.8; }
+.login-note b { color: #7ab4ff; }
+.login-err {
+  margin-top: 12px; padding: 9px 12px;
+  background: rgba(255,45,85,.08); border: 1px solid rgba(255,45,85,.2);
+  border-radius: 6px; font-family: var(--mono); font-size: 11px;
+  color: var(--red2); display: none; text-align: left;
+}
+.login-err.on { display: block; }
+.login-spinner { margin-top: 16px; font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: rgba(84,84,120,.8); text-transform: uppercase; display: none; }
+
+.login-credit {
+  margin-top: 24px; padding-top: 16px;
+  border-top: 1px solid rgba(255,255,255,.06);
+  font-family: var(--mono); font-size: 9px;
+  color: rgba(84,84,120,.6); letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.login-credit span { color: rgba(122,180,255,.5); }
+
+/* ══ NAV ══ */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--nav-bg); border-bottom: 1px solid var(--bd);
+  backdrop-filter: blur(20px);
+  display: flex; align-items: stretch; padding: 0 20px; height: 52px;
+  transition: background .3s, border-color .3s;
+}
+.nav-brand {
+  font-family: var(--disp); font-size: 20px; letter-spacing: 4px; color: var(--text);
+  display: flex; align-items: center; padding: 0 20px 0 0; margin-right: 8px;
+  flex-shrink: 0; border-right: 1px solid var(--bd);
+  transition: border-color .3s;
+}
+.nav-brand .acc { color: var(--red); }
+.nav-tabs { display: flex; flex: 1; overflow-x: auto; }
+.nav-tabs::-webkit-scrollbar { display: none; }
+.nav-tab {
+  display: flex; align-items: center; gap: 6px; padding: 0 16px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--mute);
+  cursor: pointer; border-bottom: 2px solid transparent;
+  transition: all .18s; user-select: none; white-space: nowrap;
+}
+.nav-tab:hover { color: var(--ghost); }
+.nav-tab.on { color: var(--blue); border-bottom-color: var(--blue); }
+.nav-tab.admin-tab { display: none; }
+.nav-badge {
+  background: var(--red); color: #fff;
+  font-family: var(--mono); font-size: 9px; font-weight: 700;
+  padding: 1px 5px; border-radius: 20px; min-width: 16px; text-align: center;
+}
+.nav-end {
+  margin-left: auto; display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0; padding-left: 16px; border-left: 1px solid var(--bd);
+  transition: border-color .3s;
+}
+
+.theme-toggle {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 8px;
+  background: var(--s3); border: 1px solid var(--bd2);
+  cursor: pointer; font-size: 15px; transition: all .2s;
+  flex-shrink: 0; user-select: none;
+}
+.theme-toggle:hover { border-color: var(--blue); background: rgba(61,142,255,.08); transform: scale(1.05); }
+
+.bug-sheet-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 11px; border-radius: 6px;
+  background: rgba(255,45,85,.08); border: 1px solid rgba(255,45,85,.2);
+  font-family: var(--mono); font-size: 9px; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--red2);
+  cursor: pointer; text-decoration: none;
+  transition: all .18s; white-space: nowrap; flex-shrink: 0;
+}
+.bug-sheet-btn:hover { background: rgba(255,45,85,.15); border-color: rgba(255,45,85,.4); transform: translateY(-1px); }
+.bug-sheet-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+.cloud-row { display: flex; align-items: center; gap: 6px; }
+.cloud-pip {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--mute);
+  flex-shrink: 0; transition: background .3s;
+}
+.cloud-pip.ok   { background: var(--jade); animation: pipblink 2.8s ease-in-out infinite; }
+.cloud-pip.err  { background: var(--red); }
+.cloud-pip.busy { background: var(--gold); }
+@keyframes pipblink { 0%,100%{opacity:1}50%{opacity:.3} }
+.cloud-lbl { font-family: var(--mono); font-size: 9px; color: var(--mute); }
+
+.provider-badge {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 1px;
+  padding: 2px 7px; border-radius: 20px; text-transform: uppercase;
+  border: 1px solid; opacity: 0; transition: opacity .3s;
+}
+.provider-badge.on { opacity: 1; }
+.pb-anthropic { color: var(--orange); border-color: rgba(255,159,67,.3); background: rgba(255,159,67,.08); }
+.pb-openrouter{ color: var(--purple); border-color: rgba(184,127,255,.3); background: rgba(184,127,255,.08); }
+.pb-groq      { color: var(--jade);   border-color: rgba(0,212,160,.3);   background: rgba(0,212,160,.08); }
+
+.user-chip {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--s2); border: 1px solid var(--bd);
+  border-radius: 20px; padding: 4px 11px 4px 4px;
+  cursor: pointer; transition: border-color .18s;
+}
+.user-chip:hover { border-color: var(--bd2); }
+.user-av {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue), var(--purple));
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 9px; font-weight: 700; color: #fff;
+  overflow: hidden; flex-shrink: 0;
+}
+.user-av img { width: 100%; height: 100%; object-fit: cover; }
+.user-nm  { font-family: var(--sans); font-size: 12px; font-weight: 500; color: var(--mist); }
+.role-tag { font-family: var(--mono); font-size: 8px; letter-spacing: 1px; text-transform: uppercase; padding: 1px 5px; border-radius: 3px; }
+.role-admin  { background: rgba(255,204,0,.1);  color: var(--gold);  border: 1px solid rgba(255,204,0,.2); }
+.role-viewer { background: rgba(61,142,255,.1); color: var(--blue2); border: 1px solid rgba(61,142,255,.2); }
+
+/* ══ LAYOUT ══ */
+.wrap {
+  position: relative; z-index: 1; max-width: 1320px; margin: 0 auto;
+  padding: 28px 20px 120px;
+  overflow-x: hidden;
+  width: 100%;
+  box-sizing: border-box;
+}
+.tab-pane { display: none; width: 100%; box-sizing: border-box; }
+.tab-pane.on { display: block; animation: fadein .22s ease; width: 100%; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.page-hd { margin-bottom: 24px; overflow: hidden; }
+.page-hd h2 { font-family: var(--disp); font-size: 30px; letter-spacing: 4px; color: var(--text); }
+.page-hd h2 span { color: var(--red); }
+.page-hd p { font-family: var(--mono); font-size: 11px; color: var(--mute); margin-top: 5px; line-height: 1.7; word-break: break-word; overflow-wrap: anywhere; max-width: 100%; }
+
+.g2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; width: 100%; max-width: 100%; box-sizing: border-box; }
+.g2 > * { min-width: 0; max-width: 100%; overflow: hidden; box-sizing: border-box; }
+@media(max-width:840px) { .g2 { grid-template-columns: minmax(0,1fr); } }
+
+.g2-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 100%; overflow: hidden; box-sizing: border-box; }
+
+.panel { background: var(--s1); border: 1px solid var(--bd); border-radius: 10px; overflow: hidden; transition: background .3s, border-color .3s; min-width: 0; max-width: 100%; word-break: break-word; overflow-wrap: anywhere; box-sizing: border-box; width: 100%; }
+.panel-hd {
+  padding: 11px 16px; border-bottom: 1px solid var(--bd); background: var(--s2);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  transition: background .3s, border-color .3s; min-width: 0; overflow: hidden;
+}
+.pdot { width: 5px; height: 5px; border-radius: 50%; background: var(--blue); flex-shrink: 0; }
+.pdot.r { background: var(--red); }
+.pdot.g { background: var(--jade); }
+.pdot.y { background: var(--gold); }
+.panel-title { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; color: var(--mist); }
+.panel-acts { margin-left: auto; display: flex; gap: 6px; }
+.panel-body { padding: 16px; }
+
+.fg { margin-bottom: 14px; }
+.fg:last-child { margin-bottom: 0; }
+.fl { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mute); margin-bottom: 6px; }
+textarea, input[type=text], select {
+  width: 100%; background: var(--input-bg); border: 1px solid var(--bd2);
+  color: var(--text); font-family: var(--sans); font-size: 13px;
+  padding: 9px 12px; border-radius: 6px; outline: none;
+  transition: border-color .18s, box-shadow .18s, background .3s, color .3s;
+}
+textarea { resize: vertical; min-height: 90px; line-height: 1.7; }
+textarea:focus, input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(61,142,255,.1); }
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23545478'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px;
+}
+select option { background: var(--s2); }
+.g2-f { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media(max-width:540px) { .g2-f { grid-template-columns: 1fr; } }
+
+.tag-wrap { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.tag {
+  padding: 3px 9px; background: var(--s3); border: 1px solid var(--bd2);
+  border-radius: 20px; font-family: var(--mono); font-size: 10px;
+  cursor: pointer; transition: all .15s; color: var(--mute); user-select: none;
+}
+.tag:hover { border-color: var(--blue); color: var(--blue2); }
+.tag.on { background: rgba(61,142,255,.1); border-color: var(--blue); color: var(--blue2); font-weight: 700; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 9px 16px; font-family: var(--disp); letter-spacing: 2px;
+  font-size: 13px; border: none; border-radius: 6px;
+  cursor: pointer; transition: all .18s; text-transform: uppercase; white-space: nowrap;
+}
+.btn:disabled { opacity: .35; cursor: not-allowed; transform: none !important; }
+.btn-red  { background: var(--red); color: #fff; width: 100%; box-shadow: 0 4px 16px rgba(255,45,85,.2); }
+.btn-red:hover:not(:disabled)  { opacity: .9; transform: translateY(-1px); box-shadow: 0 6px 22px rgba(255,45,85,.3); }
+.btn-jade { background: var(--jade); color: #000; font-weight: 700; width: 100%; box-shadow: 0 4px 16px rgba(0,212,160,.15); }
+.btn-jade:hover:not(:disabled) { opacity: .9; transform: translateY(-1px); }
+.btn-ghost { background: var(--s3); color: var(--mist); border: 1px solid var(--bd2); font-size: 11px; }
+.btn-ghost:hover { border-color: var(--blue); color: var(--blue2); background: rgba(61,142,255,.06); }
+.btn-excel { background: rgba(0,212,160,.1); color: var(--jade); border: 1px solid rgba(0,212,160,.25); font-size: 11px; }
+.btn-excel:hover { background: rgba(0,212,160,.2); }
+.btn-copy  { background: rgba(61,142,255,.1); color: var(--blue2); border: 1px solid rgba(61,142,255,.2); font-size: 11px; }
+.btn-copy:hover  { background: rgba(61,142,255,.2); }
+.btn-sm { padding: 6px 12px; font-size: 11px; letter-spacing: 1.5px; }
+.btn-xs { padding: 4px 9px; font-size: 10px; letter-spacing: 1px; }
+
+.drop-zone {
+  border: 2px dashed var(--bd2); border-radius: 8px;
+  padding: 24px 16px; text-align: center; cursor: pointer;
+  transition: all .18s; position: relative;
+}
+.drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.drop-zone:hover, .drop-zone.drag { border-color: var(--blue); background: rgba(61,142,255,.03); }
+.drop-zone.loaded { border-color: var(--jade); border-style: solid; }
+.drop-icon { font-size: 24px; display: block; margin-bottom: 8px; }
+.drop-text { font-family: var(--mono); font-size: 11px; color: var(--mute); line-height: 1.8; }
+.drop-text b { color: var(--ghost); }
+.file-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(0,212,160,.08); border: 1px solid rgba(0,212,160,.2);
+  border-radius: 20px; padding: 4px 11px;
+  font-family: var(--mono); font-size: 11px; color: var(--jade); margin-top: 8px;
+}
+.file-chip-rm { cursor: pointer; color: var(--red2); font-size: 14px; line-height: 1; }
+
+.stats-bar { display: flex; gap: 0; flex-wrap: wrap; background: var(--s2); border-bottom: 1px solid var(--bd); transition: background .3s; }
+.stat-cell { display: flex; flex-direction: column; gap: 3px; padding: 12px 20px; border-right: 1px solid var(--bd); }
+.stat-num { font-family: var(--disp); font-size: 24px; line-height: 1; }
+.stat-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mute); }
+.c-red    { color: var(--red); }
+.c-orange { color: var(--orange); }
+.c-blue   { color: var(--blue2); }
+.c-jade   { color: var(--jade); }
+.c-gold   { color: var(--gold2); }
+.c-ghost  { color: var(--ghost); }
+.c-purple { color: var(--purple); }
+
+.impact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+.icard { background: var(--s2); border: 1px solid var(--bd); border-radius: 8px; padding: 13px; transition: background .3s; min-width: 0; overflow: hidden; word-break: break-word; overflow-wrap: anywhere; }
+.icard-hd { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--bd); flex-wrap: wrap; }
+.icard-title { font-size: 12px; font-weight: 600; flex: 1; color: var(--text); min-width: 0; word-break: break-word; }
+.sev { font-family: var(--mono); font-size: 8px; letter-spacing: 1px; text-transform: uppercase; padding: 2px 6px; border-radius: 20px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.sev-critical { background: rgba(255,45,85,.12); color: var(--red);    border: 1px solid rgba(255,45,85,.25); }
+.sev-high     { background: rgba(255,159,67,.1);  color: var(--orange); border: 1px solid rgba(255,159,67,.22); }
+.sev-medium   { background: rgba(61,142,255,.1);  color: var(--blue2);  border: 1px solid rgba(61,142,255,.2); }
+.sev-low      { background: rgba(0,212,160,.08);  color: var(--jade);   border: 1px solid rgba(0,212,160,.18); }
+.icard ul { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.icard li { font-size: 11px; line-height: 1.65; color: var(--mist); padding-left: 14px; position: relative; word-break: break-word; overflow-wrap: anywhere; }
+.icard li::before { content: '›'; position: absolute; left: 0; color: var(--blue); font-size: 13px; line-height: 1.4; }
+
+.tc-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.tc-table th {
+  background: var(--s3); padding: 7px 9px; text-align: left;
+  font-family: var(--mono); font-size: 8px; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--mute); border-bottom: 1px solid var(--bd);
+  white-space: nowrap; position: sticky; top: 0; z-index: 1;
+  transition: background .3s;
+}
+.tc-table td { padding: 7px 9px; border-bottom: 1px solid rgba(255,255,255,.03); color: var(--mist); vertical-align: top; line-height: 1.55; }
+:root[data-theme="light"] .tc-table td { border-bottom: 1px solid rgba(0,0,0,.04); }
+.tc-table tr:hover td { background: rgba(61,142,255,.025); }
+.tc-id { font-family: var(--mono); font-size: 9px; color: var(--blue2); white-space: nowrap; font-weight: 700; }
+.prio { font-family: var(--mono); font-size: 8px; letter-spacing: .5px; text-transform: uppercase; padding: 2px 6px; border-radius: 20px; white-space: nowrap; font-weight: 700; }
+.p0 { background: rgba(255,45,85,.12);  color: var(--red); }
+.p1 { background: rgba(255,159,67,.1);  color: var(--orange); }
+.p2 { background: rgba(61,142,255,.1);  color: var(--blue2); }
+.p3 { background: rgba(0,212,160,.08);  color: var(--jade); }
+
+.tbl-scroll {
+  overflow-x: auto;
+  max-height: 520px;
+  overflow-y: auto;
+  max-width: 100%;
+  width: 100%;
+}
+.tbl-scroll::-webkit-scrollbar { height: 3px; width: 3px; }
+
+.import-preview { background: var(--bg); border: 1px solid var(--bd); border-radius: 8px; overflow: hidden; transition: background .3s; }
+.import-preview-hd {
+  padding: 9px 13px; background: var(--s2); border-bottom: 1px solid var(--bd);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+}
+.import-stat { font-family: var(--mono); font-size: 11px; color: var(--mute); }
+.import-stat b { color: var(--text); }
+.chunk-item { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.03); display: flex; align-items: flex-start; gap: 10px; }
+.chunk-item:last-child { border-bottom: none; }
+.chunk-check { width: 14px; height: 14px; accent-color: var(--blue); cursor: pointer; margin-top: 2px; flex-shrink: 0; }
+.chunk-body { flex: 1; min-width: 0; }
+.chunk-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 3px; }
+.chunk-title { font-size: 12px; font-weight: 500; color: var(--text); }
+.chunk-meta { font-family: var(--mono); font-size: 10px; color: var(--mute); margin-bottom: 4px; }
+.chunk-preview { font-family: var(--mono); font-size: 10px; color: var(--dim); line-height: 1.5; word-break: break-word; }
+.chunk-edit { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+.chunk-edit input, .chunk-edit select { padding: 3px 8px; font-size: 10px; background: var(--s3); border: 1px solid var(--bd2); color: var(--text); border-radius: 4px; outline: none; }
+.chunk-edit input { flex: 1; min-width: 100px; }
+.chunk-edit select { width: auto; }
+.type-badge { font-family: var(--mono); font-size: 8px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 2px 7px; border-radius: 20px; }
+.tb-tc   { background: rgba(61,142,255,.1);  color: var(--blue2);  border: 1px solid rgba(61,142,255,.2); }
+.tb-prd  { background: rgba(0,212,160,.08);  color: var(--jade);   border: 1px solid rgba(0,212,160,.18); }
+.tb-code { background: rgba(184,127,255,.08);color: var(--purple); border: 1px solid rgba(184,127,255,.18); }
+.tb-note { background: rgba(255,204,0,.07);  color: var(--gold2);  border: 1px solid rgba(255,204,0,.18); }
+.tb-feat { background: rgba(255,45,85,.08);  color: var(--red2);   border: 1px solid rgba(255,45,85,.18); }
+.prog-track { background: var(--s3); border-radius: 2px; height: 4px; overflow: hidden; margin-top: 10px; }
+.prog-bar   { background: var(--jade); height: 100%; border-radius: 2px; width: 0%; transition: width .25s; }
+.prog-lbl   { font-family: var(--mono); font-size: 10px; color: var(--mute); text-align: center; margin-top: 5px; }
+.prog-log   { font-family: var(--mono); font-size: 10px; color: var(--mute); line-height: 1.6; max-height: 100px; overflow-y: auto; margin-top: 7px; }
+
+.loader { display: none; flex-direction: column; align-items: center; gap: 12px; padding: 48px 16px; text-align: center; }
+.loader.on { display: flex; }
+.spin { width: 32px; height: 32px; border: 2px solid var(--bd); border-top-color: var(--red); border-right-color: var(--purple); border-radius: 50%; animation: spin .65s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.load-track { width: 160px; height: 2px; background: var(--bd); border-radius: 1px; overflow: hidden; }
+.load-bar { height: 100%; background: linear-gradient(90deg, var(--red), var(--purple), var(--blue)); animation: loadslide 1.8s ease-in-out infinite; border-radius: 1px; }
+@keyframes loadslide { 0%{width:0%;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0%;margin-left:100%} }
+.load-lbl { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--mute); text-transform: uppercase; }
+
+#toast {
+  position: fixed; bottom: 72px; right: 20px; z-index: 9999;
+  background: var(--s2); border: 1px solid var(--bd2); border-radius: 8px; padding: 10px 16px;
+  font-family: var(--mono); font-size: 11px; color: var(--text);
+  opacity: 0; transform: translateY(50px);
+  transition: all .28s cubic-bezier(.34,1.56,.64,1);
+  pointer-events: none; max-width: 360px; box-shadow: 0 8px 28px var(--shadow);
+}
+#toast.on { opacity: 1; transform: translateY(0); }
+#toast.ok  { border-left: 3px solid var(--jade); }
+#toast.err { border-left: 3px solid var(--red); }
+#toast.info{ border-left: 3px solid var(--blue); }
+
+.dl-bar {
+  display: flex; gap: 7px; flex-wrap: wrap;
+  padding: 10px 14px; background: var(--s2); border-top: 1px solid var(--bd); align-items: center;
+  transition: background .3s;
+}
+.dl-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--mute); }
+.empty-state { padding: 40px 14px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--mute); line-height: 1.9; }
+.empty-icon  { font-size: 30px; display: block; margin-bottom: 12px; opacity: .3; }
+.info-row { display: flex; gap: 8px; align-items: flex-start; font-family: var(--mono); font-size: 11px; color: var(--mist); padding: 6px 0; border-bottom: 1px solid var(--bd); line-height: 1.6; }
+.info-row:last-child { border-bottom: none; }
+.info-dot { color: var(--jade); flex-shrink: 0; }
+
+.hist-btn {
+  display: flex; align-items: center; gap: 6px; padding: 0 14px; height: 100%;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--mute); background: none; border: none; cursor: pointer;
+  border-left: 1px solid var(--bd); transition: color .18s, border-color .3s; white-space: nowrap; flex-shrink: 0;
+}
+.hist-btn:hover { color: var(--ghost); }
+.hist-btn .hb-cnt { background: var(--blue); color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 20px; min-width: 16px; text-align: center; }
+.hist-drawer {
+  position: fixed; top: 52px; right: 0; bottom: 0; width: 380px; z-index: 200;
+  background: var(--s1); border-left: 1px solid var(--bd);
+  display: flex; flex-direction: column;
+  transform: translateX(100%); transition: transform .25s cubic-bezier(.4,0,.2,1), background .3s, border-color .3s;
+  box-shadow: -8px 0 32px var(--shadow);
+}
+.hist-drawer.open { transform: translateX(0); }
+.hist-drawer-hd { padding: 14px 16px; border-bottom: 1px solid var(--bd); background: var(--s2); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; transition: background .3s; }
+.hist-drawer-title { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--mist); }
+.hist-drawer-close { background: none; border: none; color: var(--mute); font-size: 18px; cursor: pointer; line-height: 1; transition: color .15s; padding: 0 2px; }
+.hist-drawer-close:hover { color: var(--text); }
+.hist-filters { display: flex; border-bottom: 1px solid var(--bd); flex-shrink: 0; }
+.hist-filter-btn { flex: 1; padding: 8px 0; font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--mute); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; transition: all .15s; }
+.hist-filter-btn:hover { color: var(--ghost); }
+.hist-filter-btn.on { color: var(--blue2); border-bottom-color: var(--blue); }
+.hist-list { flex: 1; overflow-y: auto; padding: 8px; }
+.hist-item { background: var(--s2); border: 1px solid var(--bd); border-radius: 8px; padding: 11px 13px; margin-bottom: 7px; cursor: pointer; transition: all .15s; position: relative; }
+.hist-item:hover { border-color: var(--blue); background: rgba(61,142,255,.04); }
+.hist-item-top { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.hist-item-type { font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 2px 7px; border-radius: 20px; }
+.ht-impact { background: rgba(255,45,85,.1);  color: var(--red2);  border: 1px solid rgba(255,45,85,.2); }
+.ht-prd    { background: rgba(61,142,255,.1); color: var(--blue2); border: 1px solid rgba(61,142,255,.2); }
+.hist-item-title  { font-size: 12px; font-weight: 500; color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-item-meta   { font-family: var(--mono); font-size: 10px; color: var(--dim); margin-bottom: 4px; }
+.hist-item-preview { font-family: var(--mono); font-size: 10px; color: var(--dim); line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hist-item-del { position: absolute; top: 8px; right: 8px; background: none; border: none; color: var(--dim); font-size: 13px; cursor: pointer; padding: 2px; border-radius: 3px; transition: color .15s; display: none; }
+.hist-item:hover .hist-item-del { display: block; }
+.hist-item-del:hover { color: var(--red2); }
+.hist-empty { padding: 40px 16px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--mute); line-height: 2; }
+.hist-overlay { position: fixed; inset: 0; z-index: 199; background: rgba(0,0,0,.3); display: none; }
+.hist-overlay.on { display: block; }
+.restored-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(61,142,255,.1); border: 1px solid rgba(61,142,255,.2);
+  border-radius: 20px; padding: 2px 9px;
+  font-family: var(--mono); font-size: 9px; color: var(--blue2); margin-left: 8px;
+}
+
+#iResultPanel { min-width: 0; max-width: 100%; overflow: hidden; }
+#iOut { min-width: 0; max-width: 100%; overflow: hidden; }
+#iTCWrap { min-width: 0; max-width: 100%; overflow: hidden; }
+#prdOut { min-width: 0; max-width: 100%; overflow: hidden; }
+#iCards p { word-break: break-word; overflow-wrap: anywhere; }
+#iCards .regression-tags { display: flex; flex-wrap: wrap; gap: 5px; max-width: 100%; overflow: hidden; }
+
+/* ══ FOOTER ══ */
+.site-footer {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+  background: var(--footer-bg);
+  border-top: 1px solid var(--bd);
+  backdrop-filter: blur(16px);
+  height: 44px;
+  display: flex; align-items: center;
+  padding: 0 24px;
+  transition: background .3s, border-color .3s;
+}
+.footer-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; max-width: 1320px; margin: 0 auto;
+}
+.footer-credit { display: flex; align-items: center; gap: 10px; }
+.footer-name { font-family: var(--mono); font-size: 11px; color: var(--mist); letter-spacing: 1px; }
+.footer-name strong { color: var(--text); font-weight: 600; }
+.footer-role {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 1.5px;
+  text-transform: uppercase; padding: 2px 8px; border-radius: 20px;
+  background: rgba(255,45,85,.08); border: 1px solid rgba(255,45,85,.2); color: var(--red2);
+}
+.footer-sep { width: 1px; height: 16px; background: var(--bd2); }
+.footer-hw { font-family: var(--disp); font-size: 13px; letter-spacing: 3px; color: var(--mute); }
+.footer-hw span { color: var(--red); }
+.footer-right { display: flex; align-items: center; gap: 8px; }
+.footer-version { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); }
+.footer-bug-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 5px;
+  background: rgba(255,45,85,.07); border: 1px solid rgba(255,45,85,.18);
+  font-family: var(--mono); font-size: 9px; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--red2);
+  cursor: pointer; text-decoration: none; transition: all .18s;
+}
+.footer-bug-btn:hover { background: rgba(255,45,85,.14); border-color: rgba(255,45,85,.35); }
+.footer-bug-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--red); animation: pipblink 2s ease-in-out infinite; }
+
+@media (max-width: 960px) {
+  .wrap { padding: 20px 16px 100px; }
+  .nav { padding: 0 12px; }
+  .nav-brand { font-size: 16px; letter-spacing: 2px; padding: 0 12px 0 0; }
+  .cloud-lbl { display: none; }
+  .provider-badge { display: none; }
+  .user-nm { display: none; }
+  .stat-cell { padding: 10px 14px; }
+  .stat-num  { font-size: 20px; }
+  .impact-grid { grid-template-columns: repeat(auto-fill, minmax(min(200px,100%), 1fr)); }
+}
+
+@media (max-width: 640px) {
+  body { font-size: 13px; }
+  .wrap { padding: 16px 12px 90px; }
+  .page-hd { margin-bottom: 16px; }
+  .page-hd h2 { font-size: 22px; letter-spacing: 2px; }
+  .nav { height: 48px; padding: 0 8px; }
+  .nav-brand { font-size: 13px; letter-spacing: 1px; padding: 0 8px 0 0; margin-right: 2px; }
+  .nav-tab { padding: 0 10px; font-size: 9px; letter-spacing: 1px; }
+  .nav-end { gap: 6px; padding-left: 8px; }
+  .bug-sheet-btn span:last-child { display: none; }
+  .bug-sheet-btn { padding: 4px 7px; }
+  .theme-toggle { width: 28px; height: 28px; font-size: 13px; }
+  .hist-btn { padding: 0 8px; font-size: 9px; }
+  .hist-btn span:first-of-type { display: none; }
+  .hist-drawer { width: 100%; border-left: none; top: 48px; }
+  .g2-f { grid-template-columns: 1fr; }
+  .panel-body { padding: 12px; }
+  .panel-hd   { padding: 9px 12px; }
+  .stat-cell { padding: 8px 10px; flex: 1 1 28%; min-width: 0; }
+  .stat-num  { font-size: 17px; }
+  .stat-lbl  { font-size: 8px; letter-spacing: 1px; }
+  .impact-grid { grid-template-columns: 1fr; }
+  .tbl-scroll { max-height: 360px; }
+  .tc-table th, .tc-table td { padding: 5px 6px; font-size: 10px; }
+  .drop-zone { padding: 18px 12px; }
+  .drop-icon { font-size: 20px; }
+  .drop-text { font-size: 10px; }
+  .dl-bar { gap: 5px; padding: 8px 10px; }
+  .btn-sm { padding: 5px 9px; font-size: 10px; }
+  .site-footer { height: auto; padding: 8px 12px; }
+  .footer-inner { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .footer-credit { gap: 6px; flex-wrap: wrap; }
+  .footer-right { gap: 6px; }
+  .footer-version, .footer-sep, .footer-hw { display: none; }
+  .login-card { padding: 28px 20px 24px; margin: 0 12px; max-width: 100%; }
+  .login-title { font-size: 24px; letter-spacing: 3px; }
+  #toast { right: 10px; left: 10px; max-width: unset; font-size: 10px; bottom: 60px; }
+  .user-role { display: none; }
+}
+
+@media (max-width: 400px) {
+  .nav-brand { display: none; }
+  .nav-tab   { padding: 0 8px; font-size: 8px; letter-spacing: 0; }
+  .page-hd h2 { font-size: 19px; }
+  .stat-cell { padding: 6px 8px; }
+  .stat-num  { font-size: 15px; }
+  .panel-body { padding: 10px; }
+  .wrap { padding: 12px 8px 80px; }
+  .g2 { gap: 10px; }
+  .g2-col { gap: 10px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN SCREEN ══ -->
+<div id="loginScreen">
+  <video id="loginVideoBg" autoplay muted loop playsinline>
+    <source src="https://cdn.octathorpeweb.com/v1/webstore/webstore-login.mp4" type="video/mp4">
+  </video>
+
+  <div class="login-card">
+    <div class="login-logo-wrap">
+      <img src="https://cdn.octathorpeweb.com/v1/webstore/hitwicket-logo.png" alt="Hitwicket" onerror="this.style.display='none';document.querySelector('.login-emblem-fallback').style.display='flex'">
+    </div>
+    <div class="login-emblem-fallback" style="display:none;width:60px;height:60px;margin:0 auto 4px;background:linear-gradient(145deg,var(--red) 0%,var(--purple) 100%);border-radius:16px;align-items:center;justify-content:center;font-size:26px;box-shadow:0 8px 28px rgba(255,45,85,.25);">🏏</div>
+
+    <div class="login-divider"></div>
+    <div class="login-title">QA BLUEPRINT</div>
+    <div class="login-sub">Hitwicket Internal · v6</div>
+
+    <button class="google-btn" id="googleSignInBtn" onclick="doGoogleSignIn()">
+      <svg viewBox="0 0 48 48">
+        <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.2 6.6 29.4 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
+        <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16 19 12 24 12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.2 6.6 29.4 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.3 35.3 26.8 36 24 36c-5.2 0-9.7-3.3-11.3-8H6.1C9.5 36.2 16.2 44 24 44z"/>
+        <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C41.1 35.3 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/>
+      </svg>
+      Sign in with Google
+    </button>
+    <div class="login-note">Restricted to <b>@hitwicket.com</b> accounts only</div>
+    <div class="login-err" id="loginErr"></div>
+    <div class="login-spinner" id="loginSpinner">Verifying…</div>
+
+    <div class="login-credit">
+      Built by <span> Jade</span> · QA Engineer · Hitwicket
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ══ NAV ══ -->
+<nav class="nav">
+  <div class="nav-brand">QA <span class="acc">Automation Tool</span></div>
+  <div class="nav-tabs">
+    <div class="nav-tab on" id="t-impact" onclick="goTab('impact')">⚡ Analyzer</div>
+    <div class="nav-tab"    id="t-prd"    onclick="goTab('prd')">📋 PRD → TCs</div>
+    <div class="nav-tab admin-tab" id="t-import" onclick="goTab('import')">📥 Bulk Import</div>
+    <div class="nav-tab admin-tab" id="t-kb"     onclick="goTab('kb')">☁️ KB <span class="nav-badge" id="kbCnt">0</span></div>
+  </div>
+  <div class="nav-end">
+    <a class="bug-sheet-btn" href="https://hitwicket-bugpulse.vercel.app/" target="_blank" rel="noopener" title="Master Bug Sheet">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.355 5.833a1 1 0 0 1 .94-.666h5.41a1 1 0 0 1 .94.666L12.5 8H3.5l.855-2.167zM2 9h12v1a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V9zm6-8a3 3 0 0 0-3 3h6a3 3 0 0 0-3-3z"/></svg>
+      Bugs
+    </a>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle dark/light mode">
+      <span id="themeIcon">☀️</span>
+    </button>
+    <span class="provider-badge" id="providerBadge"></span>
+    <div class="cloud-row">
+      <div class="cloud-pip" id="cpip"></div>
+      <span class="cloud-lbl" id="clbl">connecting…</span>
+    </div>
+    <div class="user-chip" id="userChip" style="display:none;" onclick="doSignOut()">
+      <div class="user-av" id="uAv">?</div>
+      <span class="user-nm" id="uNm">—</span>
+      <span class="role-tag" id="uRole">viewer</span>
+    </div>
+  </div>
+  <button class="hist-btn" onclick="toggleHistory()" id="histBtn">
+    🕐 History <span class="hb-cnt" id="histCnt">0</span>
+  </button>
+</nav>
+
+<div class="hist-overlay" id="histOverlay" onclick="closeHistory()"></div>
+<div class="hist-drawer" id="histDrawer">
+  <div class="hist-drawer-hd">
+    <span class="hist-drawer-title">Analysis History</span>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-family:var(--mono);font-size:10px;color:var(--mute);" id="histUserLabel"></span>
+      <button class="hist-drawer-close" onclick="closeHistory()">✕</button>
+    </div>
+  </div>
+  <div class="hist-filters">
+    <button class="hist-filter-btn on" id="hf-all"    onclick="setHistFilter('all')">All</button>
+    <button class="hist-filter-btn"    id="hf-impact" onclick="setHistFilter('impact')">⚡ Impact</button>
+    <button class="hist-filter-btn"    id="hf-prd"    onclick="setHistFilter('prd')">📋 PRD</button>
+  </div>
+  <div style="padding:8px 10px;border-bottom:1px solid var(--bd);flex-shrink:0;">
+    <input type="text" id="histSearch" placeholder="Search history…" oninput="renderHistoryDrawer()"
+      style="width:100%;padding:6px 10px;font-size:11px;background:var(--s3);border:1px solid var(--bd2);color:var(--text);border-radius:6px;outline:none;font-family:var(--mono);">
+  </div>
+  <div class="hist-list" id="histList">
+    <div class="hist-empty">No history yet.<br>Run an analysis to see it here.</div>
+  </div>
+  <div style="padding:8px 12px;border-top:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-shrink:0;">
+    <button class="btn btn-ghost btn-xs" onclick="debugHistory()" style="color:var(--blue2);border-color:rgba(61,142,255,.25);">🔍 Debug</button>
+    <button class="btn btn-ghost btn-xs" onclick="clearHistory()" style="color:var(--red2);border-color:rgba(255,45,85,.25);">🗑 Clear History</button>
+  </div>
+</div>
+
+<!-- ══ MAIN CONTENT ══ -->
+<div class="wrap">
+
+<!-- ══ IMPACT ANALYZER TAB ══ -->
+<div class="tab-pane on" id="p-impact">
+  <div class="page-hd">
+    <h2>Impact <span>Analyzer</span></h2>
+    <p>Input any dev change, feature update, bug fix, or requirement → AI analyzes using full KB context → generates detailed impact analysis and comprehensive QA test cases including edge cases and cross-feature validations.</p>
+  </div>
+  <div class="g2">
+    <div class="g2-col">
+      <div class="panel">
+        <div class="panel-hd"><div class="pdot r"></div><span class="panel-title">Change Input</span></div>
+        <div class="panel-body">
+          <div class="fg">
+            <label class="fl">What was changed? (be specific)</label>
+            <textarea id="iDesc" rows="5" placeholder="e.g. SA mana calculation moved from GameplayController.cs to SAManager.cs. Threshold changed from fixed 100 to configurable per-player. Animation trigger changed from direct call to event-based..."></textarea>
+          </div>
+          <div class="fg">
+            <label class="fl">Feature area tags</label>
+            <div class="tag-wrap" id="iTags"></div>
+          </div>
+          <div class="g2-f">
+            <div class="fg" style="margin-bottom:0">
+              <label class="fl">Change type</label>
+              <select id="iType">
+                <option value="Refactor / Code Restructure">Refactor / Code Restructure</option>
+                <option value="Bug Fix">Bug Fix</option>
+                <option value="New Feature">New Feature</option>
+                <option value="UI / UX Change">UI / UX Change</option>
+                <option value="API / Backend Change">API / Backend Change</option>
+                <option value="Performance Optimization">Performance Optimization</option>
+                <option value="Dependency Update">Dependency Update</option>
+              </select>
+            </div>
+            <div class="fg" style="margin-bottom:0">
+              <label class="fl">Platform</label>
+              <select id="iPlatform">
+                <option value="Android + iOS">Android + iOS</option>
+                <option value="Android only">Android only</option>
+                <option value="iOS only">iOS only</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-body" id="kbCtxPanel">
+          <div class="info-row"><span class="info-dot" style="color:var(--mute)">○</span> Loading KB context…</div>
+        </div>
+      </div>
+      <button class="btn btn-red" id="iBtn" onclick="runImpact()">⚡ Run Deep Analysis</button>
+    </div>
+
+    <div class="g2-col">
+      <div class="panel" id="iResultPanel" style="display:none;">
+        <div class="panel-hd">
+          <div class="pdot r"></div><span class="panel-title">Report</span>
+          <span id="iProviderTag" style="margin-left:8px;"></span>
+          <span id="iTime" style="margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--mute);"></span>
+        </div>
+        <div class="loader" id="iLoader">
+          <div class="spin"></div>
+          <div class="load-track"><div class="load-bar"></div></div>
+          <div class="load-lbl" id="iLbl">Analyzing…</div>
+        </div>
+        <div id="iOut" style="display:none;">
+          <div class="stats-bar" id="iStats"></div>
+          <div style="padding:16px;min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box;">
+            <div class="impact-grid" id="iCards"></div>
+            <div id="iTCWrap" style="margin-top:16px;min-width:0;max-width:100%;overflow:hidden;"></div>
+          </div>
+          <div class="dl-bar">
+            <span class="dl-lbl">Export:</span>
+            <button class="btn btn-excel btn-sm" onclick="dlExcel('impact')">⬇ Excel</button>
+            <button class="btn btn-copy  btn-sm" onclick="copyToClipboard('impact')">📋 Copy to Excel</button>
+            <button class="btn btn-ghost btn-sm admin-only" onclick="saveImpactKB()">☁ Save to KB</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PRD → TCs TAB ══ -->
+<div class="tab-pane" id="p-prd">
+  <div class="page-hd">
+    <h2>PRD <span>→ Test Cases</span></h2>
+    <p>Upload or paste a feature spec → AI generates full 14-column test suite using KB context</p>
+  </div>
+  <div class="g2">
+    <div class="g2-col">
+      <div class="panel">
+        <div class="panel-hd"><div class="pdot"></div><span class="panel-title">PRD Input</span></div>
+        <div class="panel-body">
+          <div class="fg">
+            <label class="fl">Upload file (PDF, TXT, MD, DOCX, XLSX)</label>
+            <div class="drop-zone" id="prdDrop" ondragover="dOver(event,'prdDrop')" ondragleave="dLeave('prdDrop')" ondrop="dDrop(event,'prd')">
+              <input type="file" accept=".pdf,.txt,.md,.doc,.docx,.xlsx,.xls,.csv" onchange="fPick(event,'prd')">
+              <span class="drop-icon">📂</span>
+              <div class="drop-text"><b>Click or drag & drop</b><br>PDF, TXT, MD, DOCX, XLSX, CSV</div>
+            </div>
+            <div id="prdFileBadge" style="display:none;margin-top:7px;">
+              <div class="file-chip">
+                <span>📄</span><span id="prdFN">—</span>
+                <span class="file-chip-rm" onclick="rmFile('prd')">✕</span>
+              </div>
+            </div>
+          </div>
+          <div style="text-align:center;font-family:var(--mono);font-size:9px;color:var(--mute);letter-spacing:2px;text-transform:uppercase;margin:8px 0;">— or paste —</div>
+          <div class="fg">
+            <label class="fl">Paste PRD / spec text</label>
+            <textarea id="prdTxt" style="min-height:120px;" placeholder="Paste PRD, feature spec, acceptance criteria, user stories…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><div class="pdot y"></div><span class="panel-title">Options</span></div>
+        <div class="panel-body">
+          <div class="g2-f">
+            <div class="fg" style="margin-bottom:0">
+              <label class="fl">Priority system</label>
+              <select id="prdPrio">
+                <option value="P0-P3">P0 / P1 / P2 / P3</option>
+                <option value="Critical-Low">Critical / High / Medium / Low</option>
+              </select>
+            </div>
+            <div class="fg" style="margin-bottom:0">
+              <label class="fl">Platform focus</label>
+              <select id="prdPlatform">
+                <option value="both">Android + iOS</option>
+                <option value="android">Android only</option>
+                <option value="ios">iOS only</option>
+              </select>
+            </div>
+          </div>
+          <div class="fg" style="margin-top:12px;margin-bottom:0">
+            <label class="fl">Special focus (optional)</label>
+            <textarea id="prdFocus" style="min-height:54px;" placeholder="e.g. Focus on edge cases, negative tests, Android 12+ specific…"></textarea>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-red" id="prdBtn" onclick="runPRD()">📋 Generate Test Suite</button>
+    </div>
+
+    <div class="panel g2-col" style="display:flex;flex-direction:column;">
+      <div class="panel-hd">
+        <div class="pdot g"></div><span class="panel-title">Generated Test Cases</span>
+        <span id="prdProviderTag" style="margin-left:8px;"></span>
+        <div class="panel-acts" id="prdActs" style="display:none;">
+          <button class="btn btn-excel btn-xs" onclick="dlExcel('prd')">⬇ Excel</button>
+          <button class="btn btn-copy  btn-xs" onclick="copyToClipboard('prd')">📋 Copy</button>
+          <button class="btn btn-ghost btn-xs admin-only" onclick="savePRDKB()">☁ KB</button>
+        </div>
+      </div>
+      <div class="loader" id="prdLoader">
+        <div class="spin"></div>
+        <div class="load-track"><div class="load-bar"></div></div>
+        <div class="load-lbl" id="prdLbl">Reading document…</div>
+      </div>
+      <div id="prdOut" style="display:none;flex:1;min-width:0;overflow:hidden;">
+        <div style="padding:10px 14px 0;font-family:var(--mono);font-size:11px;color:var(--mute);" id="prdStats"></div>
+        <div class="tbl-scroll" style="padding:10px 0 0;">
+          <table class="tc-table">
+            <thead><tr>
+              <th>TC ID</th><th>Feature</th><th>Test Title</th><th>Category</th>
+              <th>Preconditions</th><th>Steps</th><th>Expected Result</th>
+              <th>Break Point</th><th>Systems</th><th>Edge Case</th>
+              <th>Priority</th><th>Status</th><th>Dev Result</th><th>QA Result</th>
+            </tr></thead>
+            <tbody id="prdBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="empty-state" id="prdEmpty">
+        <span class="empty-icon">📋</span>
+        Upload or paste a PRD, then click Generate
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BULK IMPORT TAB ══ -->
+<div class="tab-pane" id="p-import">
+  <div class="page-hd">
+    <h2>Bulk <span>Import</span></h2>
+    <p>Admin only · Upload any file type → preview chunks → save to cloud KB</p>
+  </div>
+  <div class="g2">
+    <div class="g2-col">
+      <div class="panel">
+        <div class="panel-hd"><div class="pdot" style="background:var(--purple)"></div><span class="panel-title">Upload Files</span></div>
+        <div class="panel-body">
+          <div class="drop-zone" id="importDrop"
+            ondragover="dOver(event,'importDrop')" ondragleave="dLeave('importDrop')" ondrop="dDrop(event,'import')">
+            <input type="file" id="importInput" multiple
+              accept=".xlsx,.xls,.csv,.txt,.md,.pdf,.doc,.docx,.json,.pptx,.ppt"
+              onchange="importFiles(event)">
+            <span class="drop-icon">📥</span>
+            <div class="drop-text">
+              <b>Click or drag & drop — all types welcome</b><br>
+              Excel, CSV, PDF, Word (DOCX), TXT, MD, JSON, PowerPoint
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><div class="pdot y"></div><span class="panel-title">Import Options</span></div>
+        <div class="panel-body">
+          <div class="fg">
+            <label class="fl">Default type</label>
+            <select id="importType">
+              <option value="test_cases">Test Cases</option>
+              <option value="prd">PRD / Feature Spec</option>
+              <option value="note">QA Note / Bug Pattern</option>
+              <option value="code">Code Snippet</option>
+              <option value="feat">Feature Doc</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label class="fl">Default area tag</label>
+            <input type="text" id="importArea" placeholder="e.g. FTUE, Store, Super Ability">
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--mute);">
+              <input type="checkbox" id="splitSheets" checked style="width:auto;accent-color:var(--blue);">
+              Split Excel sheets into separate entries
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--mute);">
+              <input type="checkbox" id="splitHeadings" checked style="width:auto;accent-color:var(--blue);">
+              Split TXT/MD by ## headings
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="panel" id="importProgPanel" style="display:none;">
+        <div class="panel-hd"><div class="pdot g"></div><span class="panel-title">Progress</span></div>
+        <div class="panel-body">
+          <div class="prog-track"><div class="prog-bar" id="progBar"></div></div>
+          <div class="prog-lbl" id="progLbl">0 / 0</div>
+          <div class="prog-log" id="progLog"></div>
+        </div>
+      </div>
+    </div>
+    <div class="g2-col">
+      <div id="importPreview" style="display:none;">
+        <div class="import-preview">
+          <div class="import-preview-hd">
+            <div class="import-stat"><b id="chunkCnt">0</b> chunks · <b id="chunkSel">0</b> selected</div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-ghost btn-xs" onclick="selAll(true)">All</button>
+              <button class="btn btn-ghost btn-xs" onclick="selAll(false)">None</button>
+              <button class="btn btn-jade btn-xs" id="saveChunksBtn" onclick="saveChunks()">☁ Save to KB</button>
+            </div>
+          </div>
+          <div id="chunkList"></div>
+        </div>
+      </div>
+      <div class="empty-state" id="importEmpty">
+        <span class="empty-icon">📥</span>
+        Upload files on the left to preview<br>chunks before saving to KB
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ KB TAB ══ -->
+<div class="tab-pane" id="p-kb">
+  <div class="page-hd">
+    <h2>Cloud <span>Knowledge Base</span></h2>
+    <p>Admin only · Stored in Cloudflare KV · injected as context into every AI analysis · truncated automatically to fit context window</p>
+  </div>
+  <div class="g2">
+    <div class="panel">
+      <div class="panel-hd"><div class="pdot g"></div><span class="panel-title">Add Entry</span></div>
+      <div class="panel-body">
+        <div class="fg">
+          <label class="fl">Type</label>
+          <select id="kbType">
+            <option value="test_cases">Test Cases</option>
+            <option value="prd">PRD / Feature Spec</option>
+            <option value="code">Code Snippet</option>
+            <option value="note">QA Note / Bug Pattern</option>
+            <option value="feat">Feature Doc</option>
+          </select>
+        </div>
+        <div class="fg"><label class="fl">Title</label><input type="text" id="kbTitle" placeholder="e.g. SA Activation — Full Regression Suite"></div>
+        <div class="fg"><label class="fl">Area</label><input type="text" id="kbArea" placeholder="e.g. Super Ability, FTUE, Store"></div>
+        <div class="fg"><label class="fl">Content</label><textarea id="kbContent" style="min-height:180px;" placeholder="Paste test cases, PRD text, code, QA notes, bug patterns…"></textarea></div>
+        <button class="btn btn-jade btn-sm" onclick="saveKB()" style="width:100%;margin-top:4px;" id="kbSaveBtn">☁ Save to KB</button>
+      </div>
+    </div>
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:7px;">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--mute);">
+          Entries: <b style="color:var(--text)" id="kbTotal">—</b>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="kbFilter" onchange="renderKB()" style="padding:4px 8px;font-size:10px;width:auto;">
+            <option value="all">All</option>
+            <option value="test_cases">Test Cases</option>
+            <option value="prd">PRD</option>
+            <option value="code">Code</option>
+            <option value="note">Notes</option>
+            <option value="feat">Feature Docs</option>
+          </select>
+          <button class="btn btn-ghost btn-xs" onclick="loadKB()">↺ Refresh</button>
+          <button class="btn btn-ghost btn-xs" onclick="clearKB()" style="color:var(--red);border-color:rgba(255,45,85,.3);">🗑 Clear All</button>
+        </div>
+      </div>
+      <div id="kbList">
+        <div class="empty-state"><span class="empty-icon">☁️</span>Connecting…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end .wrap -->
+
+<!-- ══ FOOTER ══ -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-credit">
+      <span class="footer-name"><strong>Kunal Jade</strong></span>
+      <span class="footer-role">QA Engineer</span>
+      <span class="footer-sep"></span>
+      <span class="footer-hw">HIT<span>WICKET</span></span>
+    </div>
+    <div class="footer-right">
+      <span class="footer-version">v6 · Internal Tool</span>
+      <a class="footer-bug-btn" href="https://hitwicket-bugpulse.vercel.app/" target="_blank" rel="noopener">
+        <span class="footer-bug-dot"></span>
+        Master Bug Sheet
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script>
+
+const WORKER = 'https://gameanalyzer.kunaljadework.workers.dev';
+
+// ══ Pure OAuth2 — NO Google GSI / One Tap dependency ══
+// This approach works on every domain forever regardless of FedCM changes.
+// We open a plain Google OAuth2 popup, read the id_token from the hash, done.
+let GOOGLE_CLIENT = '';
+let ALLOWED       = '';
+
+const EXCEL_COLS = [
+  'TC ID','Feature','Test Title','Category','Preconditions',
+  'Steps','Expected Result','Break Point','Systems','Edge Case',
+  'Priority','Status','Dev Result','QA Result'
+];
+
+const FEATURES = [
+  'FTUE','Login/Auth','Super Ability','Match Engine','Store',
+  'Squad/Lineup','Player Detail','Training','League Mode','PvP',
+  'Auction','Alliance','HW TV','Trophy Road','Season Pass',
+  'Player Scout','Dashboard','Notifications','iOS/Game Center',
+  'Android','Network/Offline','Analytics'
+];
+
+const PROVIDER_META = {
+  anthropic:   { label: 'Anthropic',   cls: 'pb-anthropic' },
+  openrouter:  { label: 'OpenRouter',  cls: 'pb-openrouter' },
+  groq:        { label: 'Groq',        cls: 'pb-groq' },
+};
+
+// ══ THEME ══
+const THEME_KEY = 'qabp_theme';
+function initTheme() {
+  const saved = localStorage.getItem(THEME_KEY) || 'dark';
+  applyTheme(saved);
+}
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const icon = document.getElementById('themeIcon');
+  if (icon) icon.textContent = theme === 'dark' ? '☀️' : '🌙';
+  localStorage.setItem(THEME_KEY, theme);
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+}
+
+let G = {
+  user: null, kb: [], kbCount: 0, kbAreas: [], kbTypes: {},
+  prdFile: null, importChunks: [],
+  lastImpact: null, lastPRD: null, histFilter: 'all',
+  lastProvider: null, sessionToken: null, configLoaded: false,
+};
+
+// ══ SESSION ══
+// Auth session: 7.5h localStorage (matches worker's 8h expiry)
+// History: IndexedDB lifetime — never expires, no entry cap, survives sign-out
+const SESSION_KEY    = 'qabp_session_v8';
+const LAST_EMAIL_KEY = 'qabp_last_email';
+
+function saveSession() {
+  if (!G.user) return;
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+      user: G.user, sessionToken: G.sessionToken, savedAt: Date.now()
+    }));
+    localStorage.setItem(LAST_EMAIL_KEY, G.user.email);
+  } catch(e) {}
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    // 7.5h — slightly under worker's 8h so we never hit a stale token
+    if (!s.user || !s.savedAt || (Date.now() - s.savedAt) > 7.5 * 60 * 60 * 1000) {
+      localStorage.removeItem(SESSION_KEY); return null;
+    }
+    return s;
+  } catch(e) { return null; }
+}
+
+function clearSession() {
+  localStorage.removeItem(SESSION_KEY);
+  // NOTE: intentionally keep LAST_EMAIL_KEY and all IndexedDB history on sign-out
+}
+
+function resolveHistEmail() {
+  return G.user?.email || localStorage.getItem(LAST_EMAIL_KEY) || null;
+}
+
+// ══ INDEXEDDB HISTORY — lifetime, unlimited entries ══
+// Why IndexedDB vs localStorage:
+//   - localStorage cap is ~5MB total across all keys — easily blown with 600+ KB entries
+//   - IndexedDB gives 50MB+ per origin, handles large JSON results fine
+//   - History never expires, never truncated, persists across sign-out/sign-in
+const IDB_NAME    = 'qabp_history_v2';
+const IDB_STORE   = 'entries';
+let   _idb        = null;
+
+function openIDB() {
+  if (_idb) return Promise.resolve(_idb);
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        const store = db.createObjectStore(IDB_STORE, { keyPath: 'idbKey' });
+        store.createIndex('email', 'email', { unique: false });
+        store.createIndex('ts',    'ts',    { unique: false });
+      }
+    };
+    req.onsuccess = e => { _idb = e.target.result; resolve(_idb); };
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+async function idbGetAll(email) {
+  try {
+    const db    = await openIDB();
+    const tx    = db.transaction(IDB_STORE, 'readonly');
+    const index = tx.objectStore(IDB_STORE).index('email');
+    return new Promise((resolve, reject) => {
+      const req = index.getAll(email);
+      req.onsuccess = e => resolve((e.target.result || []).sort((a,b) => b.ts - a.ts));
+      req.onerror   = e => reject(e.target.error);
+    });
+  } catch(e) { return []; }
+}
+
+async function idbPut(entry) {
+  try {
+    const db = await openIDB();
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(entry);
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = resolve; tx.onerror = e => reject(e.target.error);
+    });
+  } catch(e) {}
+}
+
+async function idbDelete(idbKey) {
+  try {
+    const db = await openIDB();
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(idbKey);
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = resolve; tx.onerror = e => reject(e.target.error);
+    });
+  } catch(e) {}
+}
+
+async function idbClearEmail(email) {
+  try {
+    const db    = await openIDB();
+    const tx    = db.transaction(IDB_STORE, 'readwrite');
+    const store = tx.objectStore(IDB_STORE);
+    const index = store.index('email');
+    const req   = index.getAllKeys(email);
+    req.onsuccess = e => { (e.target.result||[]).forEach(k => store.delete(k)); };
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = resolve; tx.onerror = e => reject(e.target.error);
+    });
+  } catch(e) {}
+}
+
+// ══ MIGRATION: localStorage → IndexedDB ══
+// Scans ALL localStorage keys and imports history to IDB.
+// Smart: re-runs if IDB is empty (handles fresh installs after IDB switch).
+async function migrateLocalStorageHistory(email) {
+  const flagKey    = `qabp_migrated_v2_${email.replace(/[^a-z0-9]/gi,'_')}`;
+  const alreadyRan = localStorage.getItem(flagKey);
+  const existing   = await idbGetAll(email);
+
+  // Skip only if migration already ran AND there are entries in IDB.
+  // If IDB is empty (user first logged in after IDB switch), always retry.
+  if (alreadyRan && existing.length > 0) return 0;
+
+  let migrated   = 0;
+  const alreadyIn = new Set(existing.map(e => String(e.ts || e.id)));
+  const emailSlug = email.replace(/[^a-z0-9]/gi,'_');
+  const emailUser = email.split('@')[0];
+
+  // Collect every possible localStorage key — covers all past versions
+  const candidateKeys = new Set([
+    `qabp_hist_${emailSlug}`,
+    `qabp_history_${emailSlug}`,
+    `qaBlueprint_history_${emailSlug}`,
+    `qabp_hist_${emailUser}`,
+  ]);
+
+  // Scan ALL localStorage keys — catch any format we haven't seen before
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k) continue;
+    const isHistKey = k.includes('hist') || k.includes('history');
+    const matchesUser = emailSlug.length >= 4 && k.includes(emailSlug.substring(0,4));
+    const matchesEmail = k.includes(emailUser.substring(0, Math.min(6, emailUser.length)));
+    if (isHistKey && (matchesUser || matchesEmail)) candidateKeys.add(k);
+  }
+
+  for (const key of candidateKeys) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw || raw.length < 10) continue;
+      const entries = JSON.parse(raw);
+      if (!Array.isArray(entries) || !entries.length) continue;
+
+      for (const e of entries) {
+        if (!e.output && !e.input) continue;
+        const tsKey = String(e.ts || e.id || '');
+        if (tsKey && alreadyIn.has(tsKey)) continue; // no duplicates
+
+        const ts = e.ts || e.id || Date.now();
+        const idbEntry = {
+          idbKey:    `${email}::${ts}::${Math.random().toString(36).slice(2)}`,
+          email,
+          id:        e.id || ts,
+          type:      e.type || 'impact',
+          title:     e.title || 'Recovered entry',
+          input:     e.input  || {},
+          output:    e.output || {},
+          ts,
+          provider:  e.provider || null,
+          dateStr:   e.dateStr || new Date(ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'short',timeStyle:'short'}),
+          _migrated: true,
+        };
+        await idbPut(idbEntry);
+        alreadyIn.add(tsKey);
+        migrated++;
+      }
+    } catch(err) {}
+  }
+
+  localStorage.setItem(flagKey, Date.now().toString());
+  return migrated;
+}
+async function addHistoryEntry(type, input, output, title) {
+  const email = G.user?.email;
+  if (!email) return;
+  const entry = {
+    idbKey:   `${email}::${Date.now()}::${Math.random().toString(36).slice(2)}`,
+    email,
+    id:       Date.now(),
+    type,
+    title:    title || 'Untitled',
+    input,
+    output,
+    ts:       Date.now(),
+    provider: G.lastProvider,
+    dateStr:  new Date().toLocaleString('en-IN', { timeZone:'Asia/Kolkata', dateStyle:'short', timeStyle:'short' })
+  };
+  await idbPut(entry);
+  renderHistoryDrawer();
+}
+
+async function getHistory() {
+  const email = resolveHistEmail();
+  if (!email) return [];
+  return await idbGetAll(email);
+}
+
+async function clearHistory() {
+  const email = G.user?.email;
+  if (!email || !confirm('Clear all your history? This cannot be undone.')) return;
+  await idbClearEmail(email);
+  renderHistoryDrawer();
+  toast('History cleared', 'ok');
+}
+
+async function deleteHistoryEntry(idbKey) {
+  await idbDelete(idbKey);
+  renderHistoryDrawer();
+}
+
+// Debug + Force-Recover history
+async function debugHistory() {
+  const email  = resolveHistEmail();
+  const idbAll = email ? await idbGetAll(email) : [];
+
+  const lsKeys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && (k.includes('hist') || k.includes('history'))) lsKeys.push(k);
+  }
+  const lsTotal = lsKeys.reduce((sum, k) => {
+    try { const v = localStorage.getItem(k); const a = v ? JSON.parse(v) : []; return sum + (Array.isArray(a) ? a.length : 0); } catch { return sum; }
+  }, 0);
+
+  const flagKey  = email ? `qabp_migrated_v2_${email.replace(/[^a-z0-9]/gi,'_')}` : null;
+  const migrated = flagKey ? localStorage.getItem(flagKey) : null;
+
+  const lines = [
+    `Email: ${email || 'NOT RESOLVED'}`,
+    `IndexedDB entries: ${idbAll.length}`,
+    `localStorage history keys: ${lsKeys.length ? lsKeys.join(', ') : 'none'}`,
+    `localStorage history entries: ${lsTotal}`,
+    `Migration flag: ${migrated ? 'done at ' + new Date(+migrated).toLocaleString() : 'NOT RUN'}`,
+    '',
+    idbAll.length === 0 && lsTotal > 0
+      ? `ISSUE: Found ${lsTotal} entries in localStorage but 0 in IndexedDB.`
+      : idbAll.length > 0
+      ? `OK: ${idbAll.length} entries in IndexedDB.`
+      : 'No history found in either location.',
+    '',
+    'Click OK to force-recover ALL history now.'
+  ];
+
+  const go = window.confirm(lines.join('\n'));
+  if (go && email) {
+    // Reset flag so migration runs fresh
+    if (flagKey) localStorage.removeItem(flagKey);
+    const count = await migrateLocalStorageHistory(email);
+    await renderHistoryDrawer();
+    toast(count > 0 ? `Recovered ${count} entries` : 'No new entries found in localStorage', count > 0 ? 'ok' : 'info');
+  }
+}
+function setHistFilter(f) {
+  G.histFilter = f;
+  ['all','impact','prd'].forEach(k => document.getElementById('hf-'+k)?.classList.toggle('on', k === f));
+  renderHistoryDrawer(); // async — fire and forget is fine here
+}
+async function renderHistoryDrawer() {
+  const all       = await getHistory();
+  const searchVal = (document.getElementById('histSearch')?.value || '').toLowerCase().trim();
+  let   entries   = G.histFilter === 'all' ? all : all.filter(e => e.type === G.histFilter);
+
+  // Apply search filter if any
+  if (searchVal) {
+    entries = entries.filter(e =>
+      (e.title      || '').toLowerCase().includes(searchVal) ||
+      (e.output?.summary       || '').toLowerCase().includes(searchVal) ||
+      (e.output?.feature_name  || '').toLowerCase().includes(searchVal) ||
+      (e.input?.desc           || '').toLowerCase().includes(searchVal) ||
+      (e.input?.txt            || '').toLowerCase().includes(searchVal) ||
+      (e.dateStr               || '').toLowerCase().includes(searchVal)
+    );
+  }
+
+  const list = document.getElementById('histList');
+  const cnt  = document.getElementById('histCnt');
+  if (cnt) cnt.textContent = all.length;
+  const lbl = document.getElementById('histUserLabel');
+  if (lbl && G.user) lbl.textContent = `${G.user.email.split('@')[0]} · ${all.length} total`;
+
+  if (!entries.length) {
+    if (all.length === 0) {
+      list.innerHTML = `<div class="hist-empty">No history yet.<br>Run an analysis to see it here.<br><br><span style="color:var(--dim);font-size:10px;">If you had history before, click 🔍 Debug below.</span></div>`;
+    } else if (searchVal) {
+      list.innerHTML = `<div class="hist-empty">No results for "<b style="color:var(--text)">${escHtml(searchVal)}</b>"</div>`;
+    } else {
+      list.innerHTML = `<div class="hist-empty">No entries for this filter.</div>`;
+    }
+    return;
+  }
+
+  list.innerHTML = entries.map(e => {
+    const pm = PROVIDER_META[e.provider];
+    const pBadge = pm ? `<span class="provider-badge on ${pm.cls}" style="font-size:8px;padding:1px 5px;">${pm.label}</span>` : '';
+    const safeKey = (e.idbKey || String(e.id)).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    const tcCount = e.output?.test_cases?.length || 0;
+    const migratedBadge = e._migrated ? `<span style="font-family:var(--mono);font-size:8px;color:var(--mute);padding:1px 5px;background:var(--s3);border-radius:3px;">migrated</span>` : '';
+    return `<div class="hist-item" onclick="restoreHistory('${safeKey}')">
+      <div class="hist-item-top">
+        <span class="hist-item-type ${e.type === 'impact' ? 'ht-impact' : 'ht-prd'}">${e.type === 'impact' ? '⚡ Impact' : '📋 PRD'}</span>
+        <span class="hist-item-title">${escHtml(e.title)}</span>
+        ${pBadge}${migratedBadge}
+        <button class="hist-item-del" onclick="event.stopPropagation();deleteHistoryEntry('${safeKey}')" title="Delete">✕</button>
+      </div>
+      <div class="hist-item-meta">${e.dateStr}${tcCount ? ` · ${tcCount} TCs` : ''}</div>
+      <div class="hist-item-preview">${escHtml(e.output?.summary || e.output?.feature_name || e.input?.desc || '—')}</div>
+    </div>`;
+  }).join('');
+}
+async function restoreHistory(keyOrId) {
+  const all   = await getHistory();
+  const entry = all.find(e => (e.idbKey && e.idbKey === keyOrId) || String(e.id) === String(keyOrId));
+  if (!entry) return;
+  closeHistory();
+  if (entry.type === 'impact') {
+    goTab('impact');
+    const d = entry.input;
+    document.getElementById('iDesc').value     = d.desc     || '';
+    document.getElementById('iType').value     = d.type     || '';
+    document.getElementById('iPlatform').value = d.platform || '';
+    document.querySelectorAll('#iTags .tag').forEach(t => t.classList.toggle('on', (d.tags||[]).includes(t.dataset.v)));
+    G.lastImpact = entry.output; G.lastProvider = entry.provider;
+    document.getElementById('iResultPanel').style.display = 'block';
+    document.getElementById('iLoader').classList.remove('on');
+    document.getElementById('iOut').style.display = 'block';
+    renderImpact(entry.output);
+    document.getElementById('iTime').innerHTML = `${entry.dateStr} <span class="restored-badge">↩ restored</span>`;
+    setTimeout(() => document.getElementById('iResultPanel').scrollIntoView({behavior:'smooth',block:'start'}), 100);
+  } else if (entry.type === 'prd') {
+    goTab('prd');
+    const d = entry.input;
+    document.getElementById('prdTxt').value      = d.txt      || '';
+    document.getElementById('prdPrio').value     = d.prio     || '';
+    document.getElementById('prdPlatform').value = d.platform || '';
+    document.getElementById('prdFocus').value    = d.focus    || '';
+    G.lastPRD = entry.output; G.lastProvider = entry.provider;
+    document.getElementById('prdLoader').classList.remove('on');
+    document.getElementById('prdOut').style.display   = 'block';
+    document.getElementById('prdActs').style.display  = 'flex';
+    document.getElementById('prdEmpty').style.display = 'none';
+    renderPRD(entry.output);
+    document.getElementById('prdStats').innerHTML =
+      `${entry.output.feature_name||'Feature'} · ${entry.output.test_cases?.length||0} test cases &nbsp;<span class="restored-badge">↩ restored from ${entry.dateStr}</span>`;
+  }
+  toast(`Restored: ${entry.title}`, 'ok');
+}
+function toggleHistory() {
+  const drawer = document.getElementById('histDrawer');
+  if (drawer.classList.contains('open')) { closeHistory(); }
+  else { renderHistoryDrawer(); drawer.classList.add('open'); document.getElementById('histOverlay').classList.add('on'); }
+}
+function closeHistory() {
+  document.getElementById('histDrawer')?.classList.remove('open');
+  document.getElementById('histOverlay')?.classList.remove('on');
+}
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showGlobalProvider(provider) {
+  G.lastProvider = provider;
+  const el = document.getElementById('providerBadge');
+  if (!el) return;
+  const pm = PROVIDER_META[provider];
+  if (!pm) return;
+  el.className = `provider-badge on ${pm.cls}`;
+  el.textContent = pm.label;
+}
+
+async function fetchConfig() {
+  try {
+    const res  = await fetch(WORKER + '/config');
+    const data = await res.json();
+    if (data.google_client_id) {
+      GOOGLE_CLIENT  = data.google_client_id;
+      ALLOWED        = data.allowed_domain || 'hitwicket.com';
+      G.configLoaded = true;
+    } else {
+      throw new Error('Config missing google_client_id');
+    }
+  } catch(e) {
+    loginErr('Failed to load app config. Check your internet connection or contact admin.');
+    throw e;
+  }
+}
+
+// ══ PURE OAUTH2 POPUP — zero GSI / One Tap / FedCM dependency ══
+// Works on every domain forever. No SDK to break. Google can change One Tap all they want.
+// Flow: open oauth2 popup → read id_token from hash fragment → verify on worker → done.
+function doGoogleSignIn() {
+  if (!G.configLoaded) { loginErr('App config not loaded yet, please wait…'); return; }
+  document.getElementById('googleSignInBtn').disabled = true;
+  const nonce = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  const url = 'https://accounts.google.com/o/oauth2/v2/auth'
+    + '?client_id='     + encodeURIComponent(GOOGLE_CLIENT)
+    + '&redirect_uri='  + encodeURIComponent(location.origin + location.pathname)
+    + '&response_type=id_token'
+    + '&scope=openid%20email%20profile'
+    + '&nonce='         + nonce
+    + '&hd='            + encodeURIComponent(ALLOWED)
+    + '&prompt=select_account';
+  const popup = window.open(url, 'gauth', 'width=500,height=620,left=200,top=80,scrollbars=yes');
+  if (!popup) {
+    document.getElementById('googleSignInBtn').disabled = false;
+    loginErr('Popup was blocked. Please allow popups for this site and try again.');
+    return;
+  }
+  const timer = setInterval(() => {
+    try {
+      // Cross-origin check: will throw if still on accounts.google.com — that's fine
+      const h = popup.location.hash || '';
+      if (h.includes('id_token')) {
+        clearInterval(timer);
+        popup.close();
+        const params = new URLSearchParams(h.startsWith('#') ? h.slice(1) : h);
+        const token  = params.get('id_token');
+        if (token) { handleGoogleToken(token); }
+        else { loginErr('No id_token in response. Try again.'); document.getElementById('googleSignInBtn').disabled = false; }
+      }
+      // Detect if user closed popup without signing in
+      if (popup.closed) { clearInterval(timer); document.getElementById('googleSignInBtn').disabled = false; }
+    } catch(crossOriginErr) {
+      // Still on google.com — this is expected, keep polling
+      if (popup.closed) { clearInterval(timer); document.getElementById('googleSignInBtn').disabled = false; }
+    }
+  }, 400);
+}
+
+async function handleGoogleToken(token) {
+  document.getElementById('loginSpinner').style.display = 'block';
+  document.getElementById('loginErr').classList.remove('on');
+  try {
+    const res  = await fetch(WORKER + '/auth/verify', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': 'qabp_hw2024' },
+      body: JSON.stringify({ id_token: token })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Auth failed');
+    G.user         = { email: data.email, name: data.name, picture: data.picture, role: data.role };
+    G.sessionToken = data.sessionToken;
+    onLoginSuccess();
+  } catch(e) {
+    loginErr(e.message);
+    document.getElementById('loginSpinner').style.display = 'none';
+    document.getElementById('googleSignInBtn').disabled = false;
+  }
+}
+
+function loginErr(msg) {
+  const el = document.getElementById('loginErr');
+  el.textContent = msg; el.classList.add('on');
+  document.getElementById('loginSpinner').style.display = 'none';
+}
+
+function onLoginSuccess() {
+  saveSession();
+  const ls = document.getElementById('loginScreen');
+  ls.style.transition = 'opacity .35s'; ls.style.opacity = '0';
+  setTimeout(() => ls.style.display = 'none', 360);
+  const vid = document.getElementById('loginVideoBg');
+  if (vid) { setTimeout(() => vid.pause(), 400); }
+  applyRole(G.user.role);
+  const chip = document.getElementById('userChip'); chip.style.display = 'flex';
+  const av   = document.getElementById('uAv');
+  if (G.user.picture) { av.innerHTML = `<img src="${G.user.picture}" alt="">`; }
+  else { av.textContent = (G.user.name || 'U')[0].toUpperCase(); }
+  document.getElementById('uNm').textContent = (G.user.name || G.user.email).split(' ')[0];
+  const rt = document.getElementById('uRole');
+  rt.textContent = G.user.role; rt.className = `role-tag role-${G.user.role}`;
+
+  // Show drawer placeholder immediately
+  const histList = document.getElementById('histList');
+  if (histList) histList.innerHTML = '<div class="hist-empty" style="opacity:.5;">Loading history…</div>';
+  if (document.getElementById('histCnt')) document.getElementById('histCnt').textContent = '…';
+
+  // Run migration then render — async, non-blocking
+  migrateLocalStorageHistory(G.user.email).then(async count => {
+    if (count > 0) {
+      // Small delay so user sees the toast
+      setTimeout(() => toast(`↩ Recovered ${count} old history entries`, 'ok'), 600);
+    }
+    await renderHistoryDrawer();
+  }).catch(async () => {
+    await renderHistoryDrawer();
+  });
+
+  loadKB();
+  toast(`Welcome back, ${(G.user.name || '').split(' ')[0]} 👋`, 'ok');
+}
+
+function applyRole(role) {
+  const isAdmin = role === 'admin';
+  document.querySelectorAll('.admin-tab').forEach(el => el.style.display = isAdmin ? 'flex'        : 'none');
+  document.querySelectorAll('.admin-only').forEach(el => el.style.display = isAdmin ? 'inline-flex' : 'none');
+}
+
+function doSignOut() {
+  if (!confirm('Sign out?')) return;
+  // History (IndexedDB) is intentionally preserved — lifetime storage
+  clearSession(); G.user = null; G.sessionToken = null; location.reload();
+}
+
+function goTab(id) {
+  ['impact','prd','import','kb'].forEach(t => {
+    document.getElementById('p-'+t)?.classList.toggle('on', t === id);
+    document.getElementById('t-'+t)?.classList.toggle('on', t === id);
+  });
+  if (id === 'kb') renderKB();
+}
+
+async function wFetch(path, method = 'GET', body = null) {
+  if (!G.user) throw new Error('Not authenticated');
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Session-Token': G.sessionToken }
+  };
+  if (body) opts.body = JSON.stringify(body);
+  const res  = await fetch(WORKER + path, opts);
+  const data = await res.json();
+  // FIX 8: Handle session expiry gracefully — prompt re-login instead of cryptic error
+  if (res.status === 401) {
+    clearSession();
+    toast('Session expired — please sign in again', 'err');
+    setTimeout(() => location.reload(), 1800);
+    throw new Error('Session expired');
+  }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function wAI(prompt) {
+  const d = await wFetch('/ai/analyze', 'POST', { prompt });
+  if (d.provider) showGlobalProvider(d.provider);
+  return d.text;
+}
+
+function setCloud(state, label) {
+  const pip = document.getElementById('cpip');
+  pip.className = 'cloud-pip ' + (state || '');
+  const lbl = document.getElementById('clbl');
+  lbl.textContent = label;
+  lbl.style.color = state === 'ok'   ? 'var(--jade)' :
+                    state === 'err'  ? 'var(--red)'  :
+                    state === 'busy' ? 'var(--gold)'  : 'var(--mute)';
+}
+
+async function loadKB() {
+  setCloud('busy', 'syncing…');
+  try {
+    const d = await wFetch('/kb');
+    G.kb = d.entries || [];
+    // For viewer role, store count + areas from response even though entries array is empty
+    G.kbCount  = d.count  ?? G.kb.length;
+    G.kbAreas  = d.areas  || [];
+    G.kbTypes  = d.types  || {};
+    updateKBUI();
+    setCloud('ok', `☁ ${G.kbCount}`);
+  } catch(e) {
+    if (e.message !== 'Session expired') {
+      setCloud('err', 'error'); toast(e.message, 'err');
+    }
+  }
+}
+
+function updateKBUI() {
+  const n = G.kbCount ?? G.kb.length;
+  document.getElementById('kbCnt').textContent   = n;
+  document.getElementById('kbTotal').textContent = n;
+  const panel = document.getElementById('kbCtxPanel');
+  if (!n) {
+    panel.innerHTML = '<div class="info-row"><span class="info-dot" style="color:var(--mute)">○</span> KB empty — add entries to improve AI output</div>';
+    return;
+  }
+  // Use real entry counts if admin (has full entries), else use type summary from viewer response
+  const tc = G.kb.length ? G.kb.filter(e=>e.type==='test_cases').length : (G.kbTypes?.test_cases||0);
+  const co = G.kb.length ? G.kb.filter(e=>e.type==='code').length       : (G.kbTypes?.code||0);
+  const pr = G.kb.length ? G.kb.filter(e=>e.type==='prd').length        : (G.kbTypes?.prd||0);
+  const no = G.kb.length ? G.kb.filter(e=>e.type==='note').length       : (G.kbTypes?.note||0);
+  const fe = G.kb.length ? G.kb.filter(e=>e.type==='feat').length       : (G.kbTypes?.feat||0);
+  const areaSnippet = G.kbAreas?.slice(0,8).join(', ');
+  panel.innerHTML = `
+    <div class="info-row"><span class="info-dot">✓</span> <b style="color:var(--jade)">${n} KB entries</b> — ranked by relevance, injected server-side into every analysis</div>
+    ${tc ? `<div class="info-row"><span class="info-dot">›</span> ${tc} test case set${tc>1?'s':''}</div>` : ''}
+    ${pr ? `<div class="info-row"><span class="info-dot">›</span> ${pr} PRD / spec</div>` : ''}
+    ${fe ? `<div class="info-row"><span class="info-dot">›</span> ${fe} feature doc${fe>1?'s':''}</div>` : ''}
+    ${co ? `<div class="info-row"><span class="info-dot">›</span> ${co} code snippet${co>1?'s':''}</div>` : ''}
+    ${no ? `<div class="info-row"><span class="info-dot">›</span> ${no} QA note${no>1?'s':''}</div>` : ''}
+    ${areaSnippet ? `<div class="info-row"><span class="info-dot" style="color:var(--mute)">›</span> <span style="color:var(--dim);font-size:10px;">Areas: ${areaSnippet}${G.kbAreas.length>8?' …':''}
+</span></div>` : ''}
+  `;
+}
+
+async function saveKB() {
+  const title   = document.getElementById('kbTitle').value.trim();
+  const content = document.getElementById('kbContent').value.trim();
+  const area    = document.getElementById('kbArea').value.trim();
+  const type    = document.getElementById('kbType').value;
+  if (!title || !content) { toast('Title and Content required', 'err'); return; }
+  const btn = document.getElementById('kbSaveBtn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  setCloud('busy', 'saving…');
+  try {
+    const d = await wFetch('/kb', 'POST', { type, title, area, content });
+    G.kb.unshift(d.entry); updateKBUI(); renderKB();
+    setCloud('ok', `☁ ${G.kb.length}`);
+    document.getElementById('kbTitle').value   = '';
+    document.getElementById('kbArea').value    = '';
+    document.getElementById('kbContent').value = '';
+    toast('Saved ✓', 'ok');
+  } catch(e) { if (e.message !== 'Session expired') { setCloud('err', 'error'); toast(e.message, 'err'); } }
+  btn.disabled = false; btn.textContent = '☁ Save to KB';
+}
+
+async function deleteKBEntry(id) {
+  if (!confirm('Delete this entry?')) return;
+  try {
+    await wFetch(`/kb/${id}`, 'DELETE');
+    G.kb = G.kb.filter(e => e.id !== id); updateKBUI(); renderKB();
+    setCloud('ok', `☁ ${G.kb.length}`); toast('Deleted', 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+async function clearKB() {
+  if (!confirm('Delete ALL KB entries? Cannot be undone.')) return;
+  try {
+    await wFetch('/kb', 'DELETE');
+    G.kb = []; updateKBUI(); renderKB();
+    setCloud('ok', '☁ 0'); toast('Cleared', 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+function renderKB() {
+  const filter  = document.getElementById('kbFilter').value;
+  const entries = filter === 'all' ? G.kb : G.kb.filter(e => e.type === filter);
+  const list    = document.getElementById('kbList');
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty-state"><span class="empty-icon">☁️</span>No entries${filter!=='all'?' for this type':''}</div>`;
+    return;
+  }
+  const tl  = { test_cases:'TC', code:'Code', prd:'PRD', note:'Note', feat:'Feature' };
+  const tcl = { test_cases:'tb-tc', code:'tb-code', prd:'tb-prd', note:'tb-note', feat:'tb-feat' };
+  const isAdmin = G.user?.role === 'admin';
+  list.innerHTML = entries.map(e => `
+    <div style="background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:12px 14px;display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;">
+      <span class="type-badge ${tcl[e.type]||'tb-note'}">${tl[e.type]||e.type}</span>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px;">${e.title}</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--mute);margin-bottom:5px;">${e.area?'📍 '+e.area+' · ':''}${e.addedAt}</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--dim);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${e.content.substring(0,200)}${e.content.length>200?'…':''}</div>
+        ${isAdmin ? `<button onclick="deleteKBEntry(${e.id})" style="background:none;border:1px solid rgba(255,45,85,.2);color:var(--red2);font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:4px;cursor:pointer;margin-top:7px;" onmouseover="this.style.background='rgba(255,45,85,.1)'" onmouseout="this.style.background='none'">Delete</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+async function saveImpactKB() {
+  if (!G.lastImpact) { toast('No analysis to save', 'err'); return; }
+  const desc = document.getElementById('iDesc').value.slice(0, 60);
+  const tags = [...document.querySelectorAll('#iTags .tag.on')].map(t=>t.dataset.v).join(', ');
+  setCloud('busy', 'saving…');
+  try {
+    const d = await wFetch('/kb', 'POST', { type:'test_cases', title:'Impact: '+desc+'…', area:tags||'', content:JSON.stringify(G.lastImpact,null,2) });
+    G.kb.unshift(d.entry); updateKBUI();
+    setCloud('ok', `☁ ${G.kb.length}`); toast('Saved to KB ✓', 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+async function savePRDKB() {
+  if (!G.lastPRD) { toast('No results to save', 'err'); return; }
+  setCloud('busy', 'saving…');
+  try {
+    const d = await wFetch('/kb', 'POST', { type:'prd', title:'PRD: '+(G.lastPRD.feature_name||'Feature'), area:G.lastPRD.feature_name||'', content:JSON.stringify(G.lastPRD,null,2) });
+    G.kb.unshift(d.entry); updateKBUI();
+    setCloud('ok', `☁ ${G.kb.length}`); toast('Saved to KB ✓', 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+// ══ EXCEL EXPORT ══
+async function dlExcel(src) {
+  const tcs = src === 'impact' ? (G.lastImpact?.test_cases||[]) : (G.lastPRD?.test_cases||[]);
+  if (!tcs.length) { toast('No test cases to download', 'err'); return; }
+  if (typeof ExcelJS === 'undefined') { toast('Excel library loading… try again in 2s', 'info'); return; }
+
+  const btn = document.querySelector(`button[onclick="dlExcel('${src}')"]`);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Building…'; }
+
+  const featureName = src === 'impact'
+    ? (document.getElementById('iDesc').value.substring(0,40) || 'Impact Analysis')
+    : (G.lastPRD?.feature_name || 'PRD');
+  const sheetName = featureName.replace(/[\\\/\?\*\[\]:]/g,'').substring(0,31);
+  const fname = `${featureName.replace(/\s+/g,'_').replace(/[^a-z0-9_]/gi,'')}_TCs_${new Date().toISOString().slice(0,10)}.xlsx`;
+
+  const PRIO_ROW_BG = { P0:'FFE8E8',P1:'FFF0D9',P2:'FFFDE7',P3:'E8F5E9',Critical:'FFE8E8',High:'FFF0D9',Medium:'FFFDE7',Low:'E8F5E9' };
+  const PRIO_FG     = { P0:'C0392B',P1:'D35400',P2:'B7950B',P3:'1E8449',Critical:'C0392B',High:'D35400',Medium:'B7950B',Low:'1E8449' };
+  const PRIO_CELL   = { P0:'FDDCDC',P1:'FDEBD0',P2:'FEF9E7',P3:'D5F5E3',Critical:'FDDCDC',High:'FDEBD0',Medium:'FEF9E7',Low:'D5F5E3' };
+  const CAT_BG      = { Functional:'D6EAF8',Regression:'E8DAED','Edge Case':'FEF9E7',UI:'D5F5E3',Performance:'FDEDEC',Integration:'DDEEFF',Security:'FDF2F8' };
+  const STATUS_FG   = { 'Not Started':'7F8C8D','In Progress':'1A5276',Pass:'1E8449',Passed:'1E8449',Fail:'C0392B',Failed:'C0392B',Blocked:'D35400' };
+  const STATUS_BG   = { 'Not Started':'F2F3F4','In Progress':'D6EAF8',Pass:'D5F5E3',Passed:'D5F5E3',Fail:'FDEDEC',Failed:'FDEDEC',Blocked:'FEF9E7' };
+  const HDR_BG = '1F3864', HDR_FG = 'FFFFFF', TITLE_BG = '0D0D1A';
+
+  function thinBorder(c='C5CAE9') { const s={style:'thin',color:{argb:'FF'+c}}; return {top:s,left:s,bottom:s,right:s}; }
+  function medBorder(c='3D8EFF')  { const s={style:'medium',color:{argb:'FF'+c}}; return {top:s,left:s,bottom:s,right:s}; }
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'QA Blueprint · Hitwicket'; wb.created = new Date();
+  const ws = wb.addWorksheet(sheetName, { pageSetup:{ orientation:'landscape', fitToPage:true, fitToWidth:1 } });
+  ws.properties.tabColor = { argb:'FF1F3864' };
+  const HEADERS = ['TC ID','Feature','Test Title','Category','Preconditions','Steps','Expected Result','Break Point','Systems','Edge Case','Priority','Status','Dev Result','QA Result'];
+  const COL_W   = [10,18,44,14,32,46,46,30,18,11,11,13,13,13];
+  COL_W.forEach((w,i) => { ws.getColumn(i+1).width = w; });
+
+  ws.mergeCells(1,1,1,14);
+  const titleCell = ws.getCell('A1');
+  titleCell.value = `  QA Blueprint · Hitwicket  —  ${featureName}`;
+  titleCell.font  = { name:'Calibri', size:13, bold:true, color:{argb:'FF'+HDR_FG} };
+  titleCell.fill  = { type:'pattern', pattern:'solid', fgColor:{argb:'FF'+TITLE_BG} };
+  titleCell.alignment = { horizontal:'left', vertical:'middle' };
+  ws.getRow(1).height = 38;
+
+  const hdrRow = ws.getRow(2); hdrRow.height = 32;
+  HEADERS.forEach((h, i) => {
+    const cell = hdrRow.getCell(i+1);
+    cell.value = h;
+    cell.font      = { name:'Calibri', size:10, bold:true, color:{argb:'FF'+HDR_FG} };
+    cell.fill      = { type:'pattern', pattern:'solid', fgColor:{argb:'FF'+HDR_BG} };
+    cell.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+    cell.border    = medBorder();
+  });
+
+  tcs.forEach((tc, idx) => {
+    const rowNum = idx + 3;
+    const prio   = String(tc.priority||'').trim();
+    const cat    = String(tc.category||'').trim();
+    const status = String(tc.status||'Not Started').trim() || 'Not Started';
+    const edge   = String(tc.edge_case || tc.is_edge_case || '').trim();
+    const rowBg  = PRIO_ROW_BG[prio] || (rowNum%2===0 ? 'F7F9FC' : 'FFFFFF');
+    const steps  = String(tc.steps||'').replace(/\\n/g,'\n');
+    const vals = [
+      tc.id||'', tc.feature||'', tc.title||tc.test_title||'', cat,
+      tc.preconditions||'', steps, tc.expected||tc.expected_result||'',
+      tc.break_point||tc.breakpoint||'', tc.systems||tc.affected_systems||'',
+      edge, prio, status, tc.dev_result||'', tc.qa_result||'',
+    ];
+    const row = ws.getRow(rowNum); row.height = 75;
+    vals.forEach((val, ci) => {
+      const cell = row.getCell(ci+1);
+      cell.value  = String(val||'');
+      cell.border = thinBorder();
+      const bg = { type:'pattern', pattern:'solid', fgColor:{argb:'FF'+rowBg} };
+      const bgAlt = n => ({ type:'pattern', pattern:'solid', fgColor:{argb:'FF'+n} });
+      if (ci===0) { cell.font={name:'Courier New',size:9,bold:true,color:{argb:'FF1565C0'}}; cell.fill=bgAlt(rowNum%2===0?'E3F2FD':'EEF6FD'); cell.alignment={horizontal:'center',vertical:'middle'}; }
+      else if (ci===1) { cell.font={name:'Calibri',size:10,bold:true,color:{argb:'FF2C3E50'}}; cell.fill=bg; cell.alignment={horizontal:'left',vertical:'middle'}; }
+      else if (ci===2) { cell.font={name:'Calibri',size:10,bold:true,color:{argb:'FF0D0D1A'}}; cell.fill=bg; cell.alignment={horizontal:'left',vertical:'middle',wrapText:true}; }
+      else if (ci===3) { const cb=CAT_BG[cat]||'EAF2FF'; cell.font={name:'Calibri',size:9,color:{argb:'FF2C3E50'}}; cell.fill=bgAlt(cb); cell.alignment={horizontal:'center',vertical:'middle'}; }
+      else if (ci===4) { cell.font={name:'Calibri',size:9,color:{argb:'FF5D6D7E'}}; cell.fill=bgAlt(rowNum%2===0?'FAFBFC':'F5F6F8'); cell.alignment={horizontal:'left',vertical:'top',wrapText:true}; }
+      else if (ci===5) { cell.font={name:'Calibri',size:9,color:{argb:'FF1A1A2E'}}; cell.fill=bgAlt(rowNum%2===0?'F0F6FF':'E8F2FF'); cell.alignment={horizontal:'left',vertical:'top',wrapText:true}; }
+      else if (ci===6) { cell.font={name:'Calibri',size:9,color:{argb:'FF145A32'}}; cell.fill=bgAlt(rowNum%2===0?'F0FBF5':'E8F8EE'); cell.alignment={horizontal:'left',vertical:'top',wrapText:true}; }
+      else if (ci===7) { cell.font={name:'Calibri',size:9,color:{argb:'FFC0392B'}}; cell.fill=bgAlt(rowNum%2===0?'FEF5F5':'FDF0F0'); cell.alignment={horizontal:'left',vertical:'top',wrapText:true}; }
+      else if (ci===8) { cell.font={name:'Calibri',size:8,color:{argb:'FF5D6D7E'}}; cell.fill=bgAlt(rowNum%2===0?'F8F9FA':'F2F3F4'); cell.alignment={horizontal:'center',vertical:'middle',wrapText:true}; }
+      else if (ci===9) { const isYes=val.toLowerCase()==='yes'; cell.font={name:'Calibri',size:9,bold:isYes,color:{argb:isYes?'FFCA6F1E':'FF7F8C8D'}}; cell.fill=bgAlt(isYes?'FEF5E7':rowBg); cell.alignment={horizontal:'center',vertical:'middle'}; }
+      else if (ci===10) { const pfg=PRIO_FG[prio]||'555555'; const pbg=PRIO_CELL[prio]||'EEEEEE'; cell.font={name:'Calibri',size:9,bold:true,color:{argb:'FF'+pfg}}; cell.fill=bgAlt(pbg); cell.alignment={horizontal:'center',vertical:'middle'}; }
+      else if (ci===11) { const sfg=STATUS_FG[status]||'7F8C8D'; const sbg=STATUS_BG[status]||'F2F3F4'; cell.font={name:'Calibri',size:9,color:{argb:'FF'+sfg}}; cell.fill=bgAlt(sbg); cell.alignment={horizontal:'center',vertical:'middle'}; }
+      else { cell.font={name:'Calibri',size:9,color:{argb:'FF7F8C8D'}}; cell.fill=bgAlt('F8F9FA'); cell.alignment={horizontal:'center',vertical:'middle'}; }
+    });
+  });
+
+  ws.views = [{ state:'frozen', xSplit:0, ySplit:2, activeCell:'A3' }];
+  ws.autoFilter = { from:'A2', to:{ row:2, column:14 } };
+
+  // Summary sheet
+  const p = k => tcs.filter(t=>t.priority===k).length;
+  const ec = tcs.filter(t=>(t.edge_case||t.is_edge_case||'').toLowerCase()==='yes').length;
+  const ws2 = wb.addWorksheet('Summary');
+  ws2.properties.tabColor = { argb:'FF00D4A0' };
+  ws2.getColumn(1).width = 28; ws2.getColumn(2).width = 16; ws2.getColumn(3).width = 20;
+  ws2.mergeCells('A1:C1');
+  const st=ws2.getCell('A1'); st.value='  Test Suite Summary'; st.font={name:'Calibri',size:14,bold:true,color:{argb:'FFFFFFFF'}}; st.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+TITLE_BG}}; st.alignment={horizontal:'left',vertical:'middle'}; ws2.getRow(1).height=42;
+  ws2.mergeCells('A2:C2'); const ss=ws2.getCell('A2'); ss.value=`  ${featureName}  ·  ${tcs.length} Test Cases`; ss.font={name:'Calibri',size:10,color:{argb:'FFAAAACC'}}; ss.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A2E'}}; ss.alignment={horizontal:'left',vertical:'middle'}; ws2.getRow(2).height=24;
+  ws2.getRow(3).height=10;
+  ['METRIC','COUNT','BADGE'].forEach((h,i) => { const c=ws2.getRow(4).getCell(i+1); c.value=h; c.font={name:'Calibri',size:10,bold:true,color:{argb:'FF'+HDR_FG}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+HDR_BG}}; c.alignment={horizontal:'center',vertical:'middle'}; c.border=medBorder(); });
+  ws2.getRow(4).height=28;
+  const sRows=[['Total Test Cases',tcs.length,'All','2471A3','E8F4FD'],['────','',' ','CCCCCC','F0F2F5'],['P0 — Blocker',p('P0')+p('Critical'),'Critical','C0392B','FDDCDC'],['P1 — Critical',p('P1')+p('High'),'High','D35400','FDEBD0'],['P2 — Important',p('P2')+p('Medium'),'Medium','B7950B','FEF9E7'],['P3 — Low',p('P3')+p('Low'),'Low','1E8449','D5F5E3'],['────','',' ','CCCCCC','F0F2F5'],['Edge Cases',ec,'Watch','CA6F1E','FEF5E7']];
+  sRows.forEach(([label,count,badge,fg,bg],i) => { const row=ws2.getRow(i+5); row.height=30; if(String(label).startsWith('────')){[1,2,3].forEach(c=>{row.getCell(c).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F2F5'}};}); return;} const la=row.getCell(1),lb=row.getCell(2),lc=row.getCell(3); la.value=label; lb.value=count; lc.value=badge; la.font={name:'Calibri',size:10,color:{argb:'FF2C3E50'}}; la.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F9FA'}}; la.alignment={horizontal:'left',vertical:'middle',indent:2}; la.border=thinBorder(); [lb,lc].forEach(c=>{c.font={name:'Calibri',size:c===lb?14:9,bold:c===lb,color:{argb:'FF'+fg}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+bg}}; c.alignment={horizontal:'center',vertical:'middle'}; c.border=thinBorder();}); });
+
+  try {
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob   = new Blob([buffer], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url    = URL.createObjectURL(blob);
+    const a      = document.createElement('a');
+    a.href = url; a.download = fname; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast(`Downloaded ${fname} (${tcs.length} TCs) ✓`, 'ok');
+  } catch(e) {
+    toast('Export failed: ' + e.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⬇ Excel'; }
+  }
+}
+
+function tcToRow(tc) {
+  return [
+    tc.id||'', tc.feature||'', tc.title||tc.test_title||'', tc.category||'',
+    tc.preconditions||'', (tc.steps||'').replace(/\\n/g,'\n'),
+    tc.expected||tc.expected_result||'',
+    tc.break_point||tc.breakpoint||'', tc.systems||tc.affected_systems||'',
+    tc.edge_case||tc.is_edge_case||'', tc.priority||'', tc.status||'Not Started', '', ''
+  ];
+}
+
+function copyToClipboard(src) {
+  const tcs = src === 'impact' ? (G.lastImpact?.test_cases||[]) : (G.lastPRD?.test_cases||[]);
+  if (!tcs.length) { toast('No test cases', 'err'); return; }
+  const text = [EXCEL_COLS.join('\t'), ...tcs.map(tc => tcToRow(tc).map(v => (v||'').toString().replace(/\t/g,' ')).join('\t'))].join('\n');
+  navigator.clipboard.writeText(text)
+    .then(()  => toast(`${tcs.length} rows copied — paste into Excel ✓`, 'ok'))
+    .catch(()  => {
+      const ta = document.createElement('textarea'); ta.value = text;
+      ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      toast(`${tcs.length} rows copied ✓`, 'ok');
+    });
+}
+
+function parseAIJson(raw) {
+  let text = raw.replace(/```json\s*/gi, '').replace(/```\s*/gi, '').trim();
+  const start = text.indexOf('{');
+  const end   = text.lastIndexOf('}');
+  if (start === -1 || end === -1) throw new Error('No JSON object found in AI response');
+  text = text.slice(start, end + 1);
+  try { return JSON.parse(text); } catch(e1) {
+    let fixed = text.replace(/,\s*([\]}])/g, '$1');
+    fixed = fixed.replace(/"((?:[^"\\]|\\.)*)"/g, match =>
+      match.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
+    );
+    try { return JSON.parse(fixed); } catch(e2) {
+      try {
+        const tcs = [];
+        const tcRegex = /\{\s*"id"\s*:\s*"TC-\d+[\s\S]*?\}/g;
+        let m;
+        while ((m = tcRegex.exec(raw)) !== null) {
+          try { tcs.push(JSON.parse(m[0])); } catch {}
+        }
+        if (tcs.length > 0) {
+          const summaryMatch = raw.match(/"summary"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+          const riskMatch    = raw.match(/"risk_score"\s*:\s*"([A-Z]+)"/);
+          return { summary: summaryMatch?summaryMatch[1]:'Analysis completed (response was partially truncated)', risk_score: riskMatch?riskMatch[1]:'MEDIUM', impact_areas:[], test_cases:tcs, edge_cases:[], downstream_risks:[], regression_scope:[], _partial:true, _recovered_tcs:tcs.length };
+        }
+      } catch {}
+      throw new Error(`JSON parse failed: ${e2?.message}. The AI response may have been truncated — try again.`);
+    }
+  }
+}
+
+async function runImpact() {
+  const desc = document.getElementById('iDesc').value.trim();
+  if (!desc) { toast('Describe the change', 'err'); return; }
+  const type     = document.getElementById('iType').value;
+  const platform = document.getElementById('iPlatform').value;
+  const tags     = [...document.querySelectorAll('#iTags .tag.on')].map(t=>t.dataset.v);
+  const descSafe = desc.length > 3000 ? desc.substring(0, 3000) + '…[truncated]' : desc;
+
+  document.getElementById('iBtn').disabled = true;
+  document.getElementById('iResultPanel').style.display = 'block';
+  document.getElementById('iLoader').classList.add('on');
+  document.getElementById('iOut').style.display = 'none';
+  setTimeout(() => document.getElementById('iResultPanel').scrollIntoView({behavior:'smooth',block:'start'}), 100);
+
+  const steps = ['Scanning KB context…','Mapping affected systems…','Generating test cases…','Validating coverage…','Finalizing report…'];
+  let si = 0;
+  const lbl    = document.getElementById('iLbl');
+  const ticker = setInterval(() => { lbl.textContent = steps[si=(si+1)%steps.length]; }, 2200);
+
+  const prompt = `You are a PRINCIPAL QA ENGINEER at Hitwicket — a mobile cricket strategy game (Android + iOS) with 600+ KB entries about every feature, bug pattern, and edge case in the system.
+
+CRITICAL: The KB context below contains hundreds of real Hitwicket test cases, PRDs, bug reports, and feature docs. You MUST read ALL of it and cross-reference every relevant entry against the change below. Do NOT produce generic test cases — every TC must reference actual Hitwicket systems, screens, and known bug patterns from the KB.
+
+CHANGE TYPE: ${type}
+PLATFORM: ${platform}
+FEATURE TAGS: ${tags.join(', ')||'not specified'}
+
+CHANGE DESCRIPTION:
+${descSafe}
+
+TASK: Perform an EXHAUSTIVE QA impact analysis using every relevant KB entry. Generate the maximum possible test cases covering all affected areas, all known bug patterns related to this change, all platform-specific concerns, and all cross-feature interactions.
+
+Return ONLY a valid JSON object (nothing before {, nothing after }):
+
+{
+  "summary": "5-6 sentence executive summary: what changed, every system affected, platform-specific risks, known historical bugs this touches from KB, critical test path, and deployment risk level. Name actual Hitwicket screens and service names.",
+  "risk_score": "CRITICAL|HIGH|MEDIUM|LOW",
+  "impact_areas": [
+    {
+      "title": "Exact Hitwicket feature/system name",
+      "severity": "critical|high|medium|low",
+      "items": [
+        "Specific check referencing exact screen name, button label, or API in Hitwicket",
+        "What could break and the exact failure mode",
+        "Known historical bug pattern from KB that could regress",
+        "Cross-system interaction to verify",
+        "Platform-specific concern (Android vs iOS)",
+        "Edge case specific to this area"
+      ]
+    }
+  ],
+  "test_cases": [
+    {
+      "id": "TC-001",
+      "feature": "Exact Hitwicket feature/screen name from KB",
+      "title": "Full descriptive title — specific, not generic",
+      "category": "Functional|Regression|Edge Case|UI|Performance|Integration|Security",
+      "preconditions": "Exact game state: account level, player OVR, mana amount, current screen, any required setup steps",
+      "steps": "1. Navigate to [exact screen name]\\n2. [Exact UI action with element name]\\n3. [Next step with specifics]\\n4. [Verification step]\\n5. [Check secondary effects]",
+      "expected": "Precise outcome: exact UI text, data value, animation state, backend event, notification triggered",
+      "break_point": "Exact failure condition and the specific bug this would expose",
+      "systems": "Comma-separated list of actual Hitwicket backend services/managers involved",
+      "edge_case": "Yes|No",
+      "priority": "P0|P1|P2|P3"
+    }
+  ],
+  "edge_cases": [
+    "Specific Hitwicket scenario with exact game state that could expose this bug",
+    "Device/OS specific edge case with version number",
+    "Network condition edge case (offline, slow, reconnect mid-action)",
+    "Concurrent action edge case (two features interacting simultaneously)",
+    "State corruption edge case (app killed mid-transaction, low battery, etc)"
+  ],
+  "downstream_risks": [
+    "Specific downstream system with exact failure mechanism and user-visible impact"
+  ],
+  "regression_scope": ["Feature1", "Feature2", "Feature3"]
+}
+
+MANDATORY REQUIREMENTS — failure to meet ANY of these means your response is wrong:
+- Generate EXACTLY 30 test cases (TC-001 through TC-030)
+- Every single field populated — NO empty strings, NO "N/A", NO "TBD"
+- Steps: minimum 5 numbered steps each, reference exact screen/element names
+- Preconditions: specify exact player level, mana, game state, screen
+- Break_point: specific failure mode, not generic "test fails"
+- Systems: real Hitwicket service names (SAManager, MatchEngine, StoreService, PlayerService, etc)
+- Priority distribution: minimum 6 P0, 8 P1, 10 P2, 6 P3
+- Impact areas: minimum 8 areas, each with minimum 6 items
+- Edge cases: minimum 12 specific scenarios
+- Downstream risks: minimum 8 specific risks
+- Use KB context heavily — reference known bug patterns, past regression areas, feature interactions documented in KB
+- Cover: Android-specific, iOS-specific, both-platform cases
+- Cover: FTUE new user, veteran high-level player, edge-case game states
+- Cover: network failure, session expiry, concurrent actions, background/foreground transitions`;
+
+  try {
+    const raw    = await wAI(prompt);
+    clearInterval(ticker);
+    const result = parseAIJson(raw);
+    if (result._partial) toast(`⚠ Response truncated — recovered ${result._recovered_tcs} test cases`, 'info');
+    G.lastImpact = result;
+    renderImpact(result);
+    document.getElementById('iTime').textContent = new Date().toLocaleTimeString();
+    await addHistoryEntry('impact', { desc, type, platform, tags }, result, desc.substring(0,60)+(desc.length>60?'…':''));
+  } catch(e) {
+    clearInterval(ticker);
+    document.getElementById('iLoader').classList.remove('on');
+    document.getElementById('iOut').style.display = 'block';
+    document.getElementById('iCards').innerHTML = `<div style="color:var(--red);font-family:var(--mono);font-size:12px;padding:10px 0;">Error: ${e.message}</div>`;
+    toast(e.message, 'err');
+  }
+  document.getElementById('iBtn').disabled = false;
+}
+
+function renderImpact(r) {
+  document.getElementById('iLoader').classList.remove('on');
+  document.getElementById('iOut').style.display = 'block';
+  const tcs = r.test_cases || [];
+  const p0  = tcs.filter(t=>t.priority==='P0').length;
+  const p1  = tcs.filter(t=>t.priority==='P1').length;
+  const p2  = tcs.filter(t=>t.priority==='P2').length;
+  const p3  = tcs.filter(t=>t.priority==='P3').length;
+  const rc  = {CRITICAL:'c-red',HIGH:'c-orange',MEDIUM:'c-blue',LOW:'c-jade'}[r.risk_score] || 'c-blue';
+  document.getElementById('iStats').innerHTML = `
+    <div class="stat-cell"><span class="stat-num ${rc}">${r.risk_score||'—'}</span><span class="stat-lbl">Risk Level</span></div>
+    <div class="stat-cell"><span class="stat-num c-red">${p0}</span><span class="stat-lbl">P0 Blocker</span></div>
+    <div class="stat-cell"><span class="stat-num c-orange">${p1}</span><span class="stat-lbl">P1 Critical</span></div>
+    <div class="stat-cell"><span class="stat-num c-blue">${p2}</span><span class="stat-lbl">P2 Important</span></div>
+    <div class="stat-cell"><span class="stat-num c-jade">${p3}</span><span class="stat-lbl">P3 Low</span></div>
+    <div class="stat-cell" style="margin-left:auto;"><span class="stat-num">${tcs.length}</span><span class="stat-lbl">Total TCs</span></div>
+  `;
+  let html = `<div class="icard" style="grid-column:1/-1;border-color:rgba(61,142,255,.2);">
+    <div class="icard-hd"><span>📋</span><span class="icard-title">Executive Summary</span></div>
+    <p style="font-size:12px;line-height:1.8;color:var(--mist);word-break:break-word;overflow-wrap:anywhere;">${r.summary||''}</p>
+    ${r.regression_scope?.length ? `
+      <div style="margin-top:12px;">
+        <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute);margin-bottom:7px;">Regression Scope</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;max-width:100%;overflow:hidden;">${r.regression_scope.map(s=>`<span style="background:rgba(61,142,255,.1);border:1px solid rgba(61,142,255,.2);color:var(--blue2);font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:20px;white-space:nowrap;">${s}</span>`).join('')}</div>
+      </div>` : ''}
+  </div>`;
+  (r.impact_areas||[]).forEach(a => {
+    const icon = {critical:'🔴',high:'🟠',medium:'🔵',low:'🟢'}[a.severity] || '⚪';
+    html += `<div class="icard"><div class="icard-hd"><span>${icon}</span><span class="icard-title">${a.title}</span><span class="sev sev-${a.severity||'medium'}">${a.severity}</span></div><ul>${(a.items||[]).map(i=>`<li>${i}</li>`).join('')}</ul></div>`;
+  });
+  if (r.edge_cases?.length) html += `<div class="icard"><div class="icard-hd"><span>⚠️</span><span class="icard-title">Edge Cases (${r.edge_cases.length})</span><span class="sev sev-high">watch</span></div><ul>${r.edge_cases.map(e=>`<li>${e}</li>`).join('')}</ul></div>`;
+  if (r.downstream_risks?.length) html += `<div class="icard"><div class="icard-hd"><span>🔗</span><span class="icard-title">Downstream Risks (${r.downstream_risks.length})</span><span class="sev sev-medium">deps</span></div><ul>${r.downstream_risks.map(d=>`<li>${d}</li>`).join('')}</ul></div>`;
+  document.getElementById('iCards').innerHTML = html;
+  const pc = {P0:'p0',P1:'p1',P2:'p2',P3:'p3'};
+  if (tcs.length) {
+    document.getElementById('iTCWrap').innerHTML = `
+      <div style="font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--jade);margin-bottom:10px;">TEST CASES (${tcs.length})</div>
+      <div class="tbl-scroll"><table class="tc-table">
+        <thead><tr>
+          <th>TC ID</th><th>Feature</th><th>Test Title</th><th>Category</th>
+          <th>Preconditions</th><th>Steps</th><th>Expected Result</th>
+          <th>Break Point</th><th>Systems</th><th>Edge Case</th>
+          <th>Priority</th><th>Status</th><th>Dev Result</th><th>QA Result</th>
+        </tr></thead>
+        <tbody>${tcs.map(tc=>`<tr>
+          <td class="tc-id">${tc.id||''}</td>
+          <td style="white-space:nowrap;">${tc.feature||''}</td>
+          <td style="min-width:180px;font-weight:500;color:var(--text);">${tc.title||''}</td>
+          <td>${tc.category||''}</td>
+          <td style="min-width:160px;">${(tc.preconditions||'').replace(/\\n/g,'<br>')}</td>
+          <td style="min-width:220px;">${(tc.steps||'').replace(/\\n/g,'<br>').replace(/(\d+\.)/g,'<br>$1').replace(/^<br>/,'')}</td>
+          <td style="min-width:200px;">${tc.expected||tc.expected_result||''}</td>
+          <td style="min-width:140px;color:var(--red2);">${tc.break_point||tc.breakpoint||''}</td>
+          <td style="white-space:nowrap;">${tc.systems||tc.affected_systems||''}</td>
+          <td style="text-align:center;">${tc.edge_case||''}</td>
+          <td><span class="prio ${pc[tc.priority]||'p2'}">${tc.priority||''}</span></td>
+          <td></td><td></td><td></td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+  }
+}
+
+async function runPRD() {
+  const txt = document.getElementById('prdTxt').value.trim();
+  if (!G.prdFile && !txt) { toast('Upload or paste PRD content', 'err'); return; }
+  const prio     = document.getElementById('prdPrio').value;
+  const platform = document.getElementById('prdPlatform').value;
+  const focus    = document.getElementById('prdFocus').value.trim();
+  const contentSafe = (G.prdFile?.type === 'text' ? G.prdFile.data : txt).substring(0, 8000);
+
+  document.getElementById('prdBtn').disabled = true;
+  document.getElementById('prdLoader').classList.add('on');
+  document.getElementById('prdOut').style.display   = 'none';
+  document.getElementById('prdEmpty').style.display = 'none';
+  document.getElementById('prdActs').style.display  = 'none';
+
+  const steps = ['Reading document…','Extracting requirements…','Mapping test scenarios…','Generating 14-col suite…','Applying KB context…'];
+  let si = 0;
+  const lbl    = document.getElementById('prdLbl');
+  const ticker = setInterval(() => { lbl.textContent = steps[si=(si+1)%steps.length]; }, 2000);
+
+  const prompt = `You are a PRINCIPAL QA ENGINEER at Hitwicket (mobile cricket strategy game, Android + iOS) with access to 600+ KB entries covering every feature, known bug, historical regression, and test pattern in the entire Hitwicket ecosystem.
+
+CRITICAL: The KB context injected into this prompt contains real Hitwicket test cases, PRDs, bug reports, and feature docs. Read ALL of it. Cross-reference this PRD against every related KB entry. Your test cases must reflect actual Hitwicket knowledge — not generic mobile app testing.
+
+PRD CONTENT:
+${G.prdFile?.type === 'pdf' ? `[PDF: ${G.prdFile.name} — use filename + KB context to infer feature details]` : contentSafe}
+
+${focus ? `SPECIAL FOCUS AREAS: ${focus}` : ''}
+PLATFORM: ${platform}
+PRIORITY SYSTEM: ${prio}
+
+TASK: Generate a comprehensive, production-ready test suite using ALL relevant KB context. Every test case must be specific to Hitwicket's actual codebase, screens, and known bug patterns.
+
+Return ONLY valid JSON (nothing before {, nothing after }):
+
+{
+  "feature_name": "Exact feature name from PRD",
+  "test_cases": [
+    {
+      "id": "TC-001",
+      "feature": "Exact sub-feature or Hitwicket screen name",
+      "title": "Specific, non-generic test case title describing exactly what is verified",
+      "category": "Functional|UI|Regression|Edge Case|Performance|Integration|Security",
+      "preconditions": "Exact game state: account level, player roster state, currency amounts, screen to navigate to, any prerequisite actions needed",
+      "steps": "1. [Exact screen name and navigation path]\\n2. [Exact UI element to interact with]\\n3. [Specific input or action with values]\\n4. [Verification step with exact expected value]\\n5. [Check secondary system effects]",
+      "expected_result": "Precise outcome: exact UI state, values displayed, animations triggered, backend data saved, analytics events fired",
+      "break_point": "Exact condition and failure mode — what specific bug or regression this would catch",
+      "systems": "Real Hitwicket service names (SAManager, MatchEngine, StoreService, PlayerService, LeagueService, etc)",
+      "edge_case": "Yes|No",
+      "priority": "${prio === 'P0-P3' ? 'P0|P1|P2|P3' : 'Critical|High|Medium|Low'}"
+    }
+  ]
+}
+
+MANDATORY — every requirement must be met:
+- Generate EXACTLY 30 test cases (TC-001 through TC-030)
+- ALL fields fully populated, no empty strings, no "N/A", no generic placeholders
+- Steps: minimum 5 numbered steps, exact screen names and UI element names
+- Preconditions: exact game/account state (e.g. "Player with OVR 85+, 3 SA charges, in League Season 5")
+- Expected_result: specific verifiable outcome, not "feature works correctly"
+- Break_point: exact failure mode, not "test fails"
+- Systems: real Hitwicket backend service names
+- Priority: ${prio === 'P0-P3' ? '~6 P0, ~9 P1, ~9 P2, ~6 P3' : '~6 Critical, ~9 High, ~9 Medium, ~6 Low'}
+- Coverage: happy path, error flows, boundary values, empty states, loading states, network failure, session expiry
+- Platform: include Android-specific AND iOS-specific cases where behavior differs
+- Use KB knowledge: reference known bug patterns and regression areas relevant to this feature
+- User types: new FTUE user, mid-game player, high-level veteran, edge-case states`;
+
+  try {
+    const raw    = await wAI(prompt);
+    clearInterval(ticker);
+    const result = parseAIJson(raw);
+    G.lastPRD = result;
+    renderPRD(result);
+    await addHistoryEntry('prd', { txt: txt.substring(0,500), prio, platform, focus }, result, result.feature_name || txt.substring(0,50) || 'PRD Analysis');
+  } catch(e) {
+    clearInterval(ticker);
+    document.getElementById('prdLoader').classList.remove('on');
+    document.getElementById('prdEmpty').style.display = 'block';
+    document.getElementById('prdEmpty').innerHTML = `<span class="empty-icon">⚠️</span>Error: ${e.message}`;
+    toast(e.message, 'err');
+  }
+  document.getElementById('prdBtn').disabled = false;
+}
+
+function renderPRD(r) {
+  document.getElementById('prdLoader').classList.remove('on');
+  document.getElementById('prdOut').style.display  = 'block';
+  document.getElementById('prdActs').style.display = 'flex';
+  const tcs = r.test_cases || [];
+  document.getElementById('prdStats').textContent = `${r.feature_name||'Feature'} · ${tcs.length} test cases generated`;
+  const pc = {P0:'p0',P1:'p1',P2:'p2',P3:'p3',Critical:'p0',High:'p1',Medium:'p2',Low:'p3'};
+  document.getElementById('prdBody').innerHTML = tcs.map(tc => `<tr>
+    <td class="tc-id">${tc.id||''}</td>
+    <td style="white-space:nowrap;">${tc.feature||''}</td>
+    <td style="min-width:180px;font-weight:500;color:var(--text);">${tc.title||''}</td>
+    <td>${tc.category||''}</td>
+    <td style="min-width:160px;">${(tc.preconditions||'').replace(/\\n/g,'<br>')}</td>
+    <td style="min-width:220px;">${(tc.steps||'').replace(/\\n/g,'<br>').replace(/(\d+\.)/g,'<br>$1').replace(/^<br>/,'')}</td>
+    <td style="min-width:200px;">${tc.expected_result||tc.expected||''}</td>
+    <td style="min-width:140px;color:var(--red2);">${tc.break_point||tc.breakpoint||''}</td>
+    <td style="white-space:nowrap;">${tc.systems||tc.affected_systems||''}</td>
+    <td style="text-align:center;">${tc.edge_case||''}</td>
+    <td><span class="prio ${pc[tc.priority]||'p2'}">${tc.priority||''}</span></td>
+    <td></td><td></td><td></td>
+  </tr>`).join('');
+}
+
+function dOver(e, id)   { e.preventDefault(); document.getElementById(id)?.classList.add('drag'); }
+function dLeave(id)     { document.getElementById(id)?.classList.remove('drag'); }
+function dDrop(e, type) {
+  e.preventDefault();
+  const id = type === 'prd' ? 'prdDrop' : 'importDrop';
+  dLeave(id);
+  if (type === 'import') { importFiles({ target: { files: e.dataTransfer.files } }); }
+  else if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0], type);
+}
+function fPick(e, type) { if (e.target.files[0]) processFile(e.target.files[0], type); }
+function processFile(file, type) {
+  const nameEl  = document.getElementById(type+'FN');
+  const badgeEl = document.getElementById(type+'FileBadge');
+  if (nameEl)  nameEl.textContent    = file.name;
+  if (badgeEl) badgeEl.style.display = 'block';
+  const reader = new FileReader();
+  if (file.type === 'application/pdf') {
+    reader.onload = e => { if (type==='prd') G.prdFile = { type:'pdf', data:e.target.result.split(',')[1], name:file.name }; };
+    reader.readAsDataURL(file);
+  } else {
+    reader.onload = e => { if (type==='prd') G.prdFile = { type:'text', data:e.target.result, name:file.name }; };
+    reader.readAsText(file);
+  }
+}
+function rmFile(type) {
+  if (type==='prd') G.prdFile = null;
+  const el = document.getElementById(type+'FileBadge');
+  if (el) el.style.display = 'none';
+}
+
+async function importFiles(e) {
+  const files = Array.from(e.target?.files || []);
+  if (!files.length) return;
+  G.importChunks = [];
+  const drop = document.getElementById('importDrop');
+  drop.classList.add('loaded');
+  drop.querySelector('.drop-text').innerHTML = `<b>${files.length} file${files.length>1?'s':''} loaded</b> — parsing…`;
+  for (const file of files) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    try {
+      if (['xlsx','xls'].includes(ext))      await parseExcel(file);
+      else if (ext === 'csv')               await parseCSV(file);
+      else if (['txt','md'].includes(ext))  await parseTxt(file);
+      else if (ext === 'pdf')               await parsePDF(file);
+      else if (['doc','docx'].includes(ext))await parseDocx(file);
+      else if (ext === 'json')              await parseJSON(file);
+      else if (['pptx','ppt'].includes(ext))await parsePptx(file);
+      else                                  await parseTxt(file);
+    } catch(err) { toast(`${file.name}: ${err.message}`, 'err'); }
+  }
+  drop.querySelector('.drop-text').innerHTML = `<b>${files.length} file${files.length>1?'s':''}</b> loaded · ${G.importChunks.length} chunks extracted`;
+  renderImportPreview();
+  document.getElementById('importInput').value = '';
+}
+
+async function parseExcel(file) {
+  const splitSheets=document.getElementById('splitSheets').checked;
+  const defType=document.getElementById('importType').value, defArea=document.getElementById('importArea').value.trim();
+  return new Promise((res,rej) => {
+    const rd=new FileReader();
+    rd.onload=e => {
+      try {
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        if (splitSheets) {
+          wb.SheetNames.forEach(sn => {
+            const csv=XLSX.utils.sheet_to_csv(wb.Sheets[sn]);
+            if (csv.trim().length>20) G.importChunks.push({title:`${file.name.replace(/\.(xlsx|xls)$/i,'')} — ${sn}`,area:defArea||sn,type:defType,content:csv,selected:true,meta:`${csv.split('\n').length-1} rows`});
+          });
+        } else {
+          let c=''; wb.SheetNames.forEach(sn=>{c+=`\n=== ${sn} ===\n${XLSX.utils.sheet_to_csv(wb.Sheets[sn])}\n`;});
+          G.importChunks.push({title:file.name,area:defArea,type:defType,content:c.trim(),selected:true,meta:`${wb.SheetNames.length} sheets`});
+        }
+        res();
+      } catch(err){rej(err);}
+    };
+    rd.onerror=rej; rd.readAsArrayBuffer(file);
+  });
+}
+async function parseCSV(file) {
+  const defType=document.getElementById('importType').value,defArea=document.getElementById('importArea').value.trim();
+  return new Promise((res,rej)=>{const rd=new FileReader();rd.onload=e=>{G.importChunks.push({title:file.name.replace(/\.csv$/i,''),area:defArea,type:defType,content:e.target.result,selected:true,meta:`${e.target.result.split('\n').filter(r=>r.trim()).length} rows`});res();};rd.onerror=rej;rd.readAsText(file);});
+}
+async function parseTxt(file) {
+  const splitH=document.getElementById('splitHeadings').checked;
+  const defType=document.getElementById('importType').value,defArea=document.getElementById('importArea').value.trim();
+  return new Promise((res,rej)=>{const rd=new FileReader();rd.onload=e=>{const content=e.target.result;if(splitH&&/\n#{1,3}\s/.test(content)){const secs=content.split(/\n(?=#{1,3}\s)/);let added=0;secs.forEach((sec,i)=>{if(sec.trim().length<30)return;G.importChunks.push({title:sec.split('\n')[0].replace(/^#+\s*/,'').trim()||`${file.name} §${i+1}`,area:defArea,type:defType,content:sec.trim(),selected:true,meta:`${sec.split('\n').length} lines`});added++;});if(!added)G.importChunks.push({title:file.name.replace(/\.(txt|md)$/i,''),area:defArea,type:defType,content,selected:true,meta:`${content.split('\n').length} lines`});}else{G.importChunks.push({title:file.name.replace(/\.(txt|md)$/i,''),area:defArea,type:defType,content,selected:true,meta:`${content.split('\n').length} lines`});}res();};rd.onerror=rej;rd.readAsText(file);});
+}
+async function parsePDF(file) {
+  const defType=document.getElementById('importType').value,defArea=document.getElementById('importArea').value.trim();
+  return new Promise((res,rej)=>{const rd=new FileReader();rd.onload=e=>{G.importChunks.push({title:file.name.replace(/\.pdf$/i,''),area:defArea,type:defType,content:`[PDF FILE: ${file.name}]\n[Size: ${(file.size/1024).toFixed(1)} KB]`,selected:true,meta:`PDF · ${(file.size/1024).toFixed(1)} KB`,pdfData:e.target.result.split(',')[1]});res();};rd.onerror=rej;rd.readAsDataURL(file);});
+}
+async function parseDocx(file) {
+  const defType=document.getElementById('importType').value,defArea=document.getElementById('importArea').value.trim();
+  return new Promise((res,rej)=>{const rd=new FileReader();rd.onload=async e=>{let text='';try{const wb=XLSX.read(e.target.result,{type:'array'});wb.SheetNames.forEach(sn=>{text+=XLSX.utils.sheet_to_csv(wb.Sheets[sn])+'\n';});}catch{try{const raw=new TextDecoder('utf-8').decode(new Uint8Array(e.target.result));text=raw.replace(/[^\x20-\x7E\n\r\t]/g,' ').replace(/\s{3,}/g,'\n').trim();if(text.length<50)text=`[DOCX: ${file.name}]`;}catch{text=`[DOCX: ${file.name}]`;}}G.importChunks.push({title:file.name.replace(/\.(doc|docx)$/i,''),area:defArea,type:defType,content:text.substring(0,8000),selected:true,meta:`DOCX · ${(file.size/1024).toFixed(1)} KB`});res();};rd.onerror=rej;rd.readAsArrayBuffer(file);});
+}
+async function parseJSON(file) {
+  const defType=document.getElementById('importType').value,defArea=document.getElementById('importArea').value.trim();
+  return new Promise((res,rej)=>{const rd=new FileReader();rd.onload=e=>{let c=e.target.result;try{c=JSON.stringify(JSON.parse(c),null,2);}catch{}G.importChunks.push({title:file.name.replace(/\.json$/i,''),area:defArea,type:defType,content:c,selected:true,meta:`JSON · ${c.split('\n').length} lines`});res();};rd.onerror=rej;rd.readAsText(file);});
+}
+async function parsePptx(file) {
+  const defType=document.getElementById('importType').value,defArea=document.getElementById('importArea').value.trim();
+  return new Promise(res=>{const rd=new FileReader();rd.onload=e=>{let c='';try{const wb=XLSX.read(e.target.result,{type:'array'});wb.SheetNames.forEach(sn=>{c+=`\n=== ${sn} ===\n${XLSX.utils.sheet_to_csv(wb.Sheets[sn])}\n`;});}catch{c=`[PowerPoint: ${file.name}]`;}G.importChunks.push({title:file.name.replace(/\.(pptx|ppt)$/i,''),area:defArea,type:defType,content:c.trim()||`[${file.name}]`,selected:true,meta:`PPT · ${(file.size/1024).toFixed(1)} KB`});res();};rd.onerror=()=>{G.importChunks.push({title:file.name,area:'',type:defType,content:`[PPT: ${file.name}]`,selected:true,meta:'PPT'});res();};rd.readAsArrayBuffer(file);});
+}
+function renderImportPreview() {
+  const wrap=document.getElementById('importPreview'),empty=document.getElementById('importEmpty');
+  if (!G.importChunks.length){wrap.style.display='none';empty.style.display='block';empty.innerHTML='<span class="empty-icon">📥</span>No chunks detected.';return;}
+  wrap.style.display='block';empty.style.display='none';
+  const tl={test_cases:'TC',code:'Code',prd:'PRD',note:'Note',feat:'Feature'};
+  const tcl={test_cases:'tb-tc',code:'tb-code',prd:'tb-prd',note:'tb-note',feat:'tb-feat'};
+  document.getElementById('chunkList').innerHTML=G.importChunks.map((c,i)=>`
+    <div class="chunk-item">
+      <input type="checkbox" class="chunk-check" ${c.selected?'checked':''} onchange="G.importChunks[${i}].selected=this.checked;updateChunkCounts()">
+      <div class="chunk-body">
+        <div class="chunk-top"><span class="chunk-title">${c.title}</span><span class="type-badge ${tcl[c.type]||'tb-note'}">${tl[c.type]||c.type}</span></div>
+        <div class="chunk-meta">${c.meta||''} ${c.area?'· '+c.area:''}</div>
+        <div class="chunk-preview">${c.content.substring(0,160).replace(/\n/g,' ')}…</div>
+        <div class="chunk-edit">
+          <input type="text" value="${c.title}" onchange="G.importChunks[${i}].title=this.value" placeholder="Title">
+          <input type="text" value="${c.area||''}" onchange="G.importChunks[${i}].area=this.value" placeholder="Area tag" style="max-width:110px;">
+          <select onchange="G.importChunks[${i}].type=this.value">
+            <option value="test_cases" ${c.type==='test_cases'?'selected':''}>Test Cases</option>
+            <option value="prd" ${c.type==='prd'?'selected':''}>PRD</option>
+            <option value="code" ${c.type==='code'?'selected':''}>Code</option>
+            <option value="note" ${c.type==='note'?'selected':''}>Note</option>
+            <option value="feat" ${c.type==='feat'?'selected':''}>Feature</option>
+          </select>
+        </div>
+      </div>
+    </div>`).join('');
+  updateChunkCounts();
+}
+function updateChunkCounts() {
+  document.getElementById('chunkCnt').textContent=G.importChunks.length;
+  document.getElementById('chunkSel').textContent=G.importChunks.filter(c=>c.selected).length;
+}
+function selAll(val) { G.importChunks.forEach(c=>c.selected=val); renderImportPreview(); }
+async function saveChunks() {
+  const sel=G.importChunks.filter(c=>c.selected);
+  if (!sel.length){toast('Nothing selected','err');return;}
+  const btn=document.getElementById('saveChunksBtn');btn.disabled=true;
+  document.getElementById('importProgPanel').style.display='block';
+  const bar=document.getElementById('progBar'),lbl=document.getElementById('progLbl'),log=document.getElementById('progLog');
+  log.innerHTML='';let saved=0,failed=0;
+  for(let i=0;i<sel.length;i++){
+    const c=sel[i];lbl.textContent=`${i+1} / ${sel.length}`;bar.style.width=`${Math.round((i/sel.length)*100)}%`;
+    try{const d=await wFetch('/kb','POST',{type:c.type,title:c.title||`Import ${i+1}`,area:c.area||'',content:c.content});G.kb.unshift(d.entry);saved++;log.innerHTML+=`<span style="color:var(--jade)">✓</span> ${c.title}<br>`;}
+    catch(e){failed++;log.innerHTML+=`<span style="color:var(--red)">✗</span> ${c.title}: ${e.message}<br>`;}
+    log.scrollTop=log.scrollHeight;
+    await new Promise(r=>setTimeout(r,150));
+  }
+  bar.style.width='100%';lbl.textContent=`${saved} saved${failed?`, ${failed} failed`:''}`;
+  updateKBUI();setCloud('ok',`☁ ${G.kb.length}`);btn.disabled=false;
+  toast(`${saved} entries saved to KB ✓`,saved>0?'ok':'err');
+  G.importChunks=G.importChunks.filter(c=>!c.selected);
+  setTimeout(renderImportPreview,500);
+}
+
+let _tt;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = `on ${type}`;
+  clearTimeout(_tt); _tt = setTimeout(() => el.className = '', 3500);
+}
+
+// ══ INIT ══
+window.addEventListener('DOMContentLoaded', async () => {
+  initTheme();
+
+  // Build feature tag pills
+  const wrap = document.getElementById('iTags');
+  FEATURES.forEach(f => {
+    const s = document.createElement('span');
+    s.className = 'tag'; s.textContent = f; s.dataset.v = f;
+    s.onclick = () => s.classList.toggle('on');
+    wrap.appendChild(s);
+  });
+
+  // Pre-open IndexedDB so first history access is instant
+  openIDB().catch(() => {});
+
+  // Load config (google client ID + allowed domain) from worker
+  try {
+    await fetchConfig();
+  } catch(e) {
+    return; // Error shown in login card
+  }
+
+  // Try to restore existing session — no GSI needed
+  const saved = loadSession();
+  if (saved?.user && saved?.sessionToken) {
+    G.user         = saved.user;
+    G.sessionToken = saved.sessionToken;
+    try {
+      await wFetch('/kb'); // Validate token is still alive on worker
+      saveSession();       // Refresh savedAt timestamp
+      onLoginSuccess();
+      toast('Session restored ✓', 'ok');
+    } catch(e) {
+      // Session dead — clear and let user sign in fresh via OAuth popup
+      clearSession(); G.user = null; G.sessionToken = null;
+      // No GSI to init — button click goes straight to OAuth popup
+    }
+  }
+  // If no session or session restore failed, login screen is already visible.
+  // User clicks "Sign in with Google" → doGoogleSignIn() → pure OAuth2 popup.
+});
+
+</script>
+</body>
+</html>
